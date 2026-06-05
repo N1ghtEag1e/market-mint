@@ -1,0 +1,50 @@
+const LINKS = [
+  { icon: '🏪', label: 'О магазине', id: 'about' },
+  { icon: '🚚', label: 'Доставка', id: 'delivery' },
+  { icon: '🗓', label: 'Профиль / Важные даты', id: 'profile' },
+]
+
+export default function Drawer({ open, onClose }) {
+  return (
+    <>
+      {open && (
+        <div className="fixed inset-0 bg-black/40 z-50" onClick={onClose} />
+      )}
+      <aside
+        className={`fixed left-0 top-0 h-full w-72 max-w-[80vw] bg-white z-50
+          shadow-2xl transition-transform duration-300 ease-out flex flex-col
+          ${open ? 'translate-x-0 drawer-enter' : '-translate-x-full'}`}
+      >
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-gray-100">
+          <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center">
+            <span className="text-white font-bold">N</span>
+          </div>
+          <div>
+            <div className="font-bold text-gray-900">Название</div>
+            <div className="text-xs text-gray-400">Магазин цветов</div>
+          </div>
+          <button onClick={onClose} className="ml-auto text-gray-400 text-xl leading-none">✕</button>
+        </div>
+
+        <nav className="flex-1 py-2">
+          {LINKS.map(link => (
+            <button
+              key={link.id}
+              onClick={onClose}
+              className="w-full flex items-center gap-4 px-5 py-4 text-left
+                hover:bg-gray-50 active:bg-gray-100 transition-colors border-b border-gray-50"
+            >
+              <span className="text-xl">{link.icon}</span>
+              <span className="text-sm font-semibold text-gray-800">{link.label}</span>
+              <span className="ml-auto text-gray-300 text-lg">›</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="px-5 py-4 text-xs text-gray-400 border-t border-gray-100">
+          Название © 2025
+        </div>
+      </aside>
+    </>
+  )
+}
