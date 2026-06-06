@@ -5,6 +5,10 @@ function adminHeaders() {
   return tg?.initData ? { Authorization: `tma ${tg.initData}` } : {}
 }
 
+function userHeaders() {
+  return tg?.initData ? { Authorization: `tma ${tg.initData}` } : {}
+}
+
 function formatApiError(err, fallback) {
   const detail = err?.detail
   if (Array.isArray(detail)) {
@@ -40,6 +44,14 @@ export const api = {
   getProduct: (id) => req(`/api/products/${id}`),
   getCategories: () => req('/api/categories'),
   getInfo: () => req('/api/info'),
+  syncMe: () => req('/api/me', { method: 'POST', headers: userHeaders() }),
+  getImportantDates: () => req('/api/important-dates', { headers: userHeaders() }),
+  createImportantDate: (data) => req('/api/important-dates', {
+    method: 'POST',
+    headers: userHeaders(),
+    body: JSON.stringify(data),
+  }),
+  deleteImportantDate: (id) => req(`/api/important-dates/${id}`, { method: 'DELETE', headers: userHeaders() }),
   createOrder: (data) => req('/api/orders', { method: 'POST', body: JSON.stringify(data) }),
   uploadImage: (file) => {
     const fd = new FormData()

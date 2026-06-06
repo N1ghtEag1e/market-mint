@@ -10,7 +10,7 @@ import os
 from app.config import settings
 from app.bot import bot, dp
 from app.handlers import start, admin
-from app.routers import admin as admin_api, categories, info, orders, products
+from app.routers import admin as admin_api, categories, info, orders, products, users
 from app.services.bootstrap import create_tables_and_seed
 from app.services.scheduler import start_scheduler
 
@@ -48,6 +48,7 @@ app.include_router(products.router)
 app.include_router(categories.router)
 app.include_router(info.router)
 app.include_router(orders.router)
+app.include_router(users.router)
 app.include_router(admin_api.router)
 
 # Serve uploaded images

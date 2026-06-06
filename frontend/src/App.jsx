@@ -23,6 +23,8 @@ export default function App() {
   const [categories, setCategories] = useState([])
   const [infoBlocks, setInfoBlocks] = useState([])
   const [isAdmin, setIsAdmin] = useState(false)
+  const [currentUser, setCurrentUser] = useState(null)
+  const [importantDates, setImportantDates] = useState([])
   const [activeCategory, setActiveCategory] = useState('all')
   const [loading, setLoading] = useState(true)
   const [lastOrder, setLastOrder] = useState(null)
@@ -52,6 +54,16 @@ export default function App() {
     api.admin.getDashboard()
       .then(() => setIsAdmin(true))
       .catch(() => setIsAdmin(false))
+  }, [])
+
+  useEffect(() => {
+    api.syncMe()
+      .then(user => {
+        setCurrentUser(user)
+        return api.getImportantDates()
+      })
+      .then(setImportantDates)
+      .catch(() => {})
   }, [])
 
   // Telegram MainButton
@@ -131,6 +143,7 @@ export default function App() {
         onClose={() => setDrawerOpen(false)}
         onNavigate={openMenuPage}
         isAdmin={isAdmin}
+        user={currentUser}
       />
       <CartDrawer
         open={cartOpen}
@@ -195,11 +208,133 @@ export default function App() {
       )}
 
       {view === 'profile' && (
-        <MenuPage title="Профиль" onBack={goHome}>
-          <p>Профиль привязан к Telegram-аккаунту. Заказы, напоминания и важные даты сохраняются по вашему Telegram ID.</p>
-          <p>{infoByKey('contacts', 'Если нужно добавить важную дату или изменить контактные данные, напишите менеджеру в этом же чате.')}</p>
-        </MenuPage>
+        <ProfilePage
+          user={currentUser}
+          dates={importantDates}
+          onBack={goHome}
+          onDates={setImportantDates}
+        />
       )}
+    </div>
+  )
+}
+
+function ProfilePage({ user, dates, onBack, onDates }) {
+  const [label, setLabel] = useState('')
+  const [date, setDate] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Профиль'
+
+  const addDate = async () => {
+    setError('')
+    if (!label.trim()) return setError('Введите название события')
+    if (!date) return setError('Выберите дату')
+    const selected = new Date(`${date}T00:00:00`)
+    setSaving(true)
+    try {
+      const created = await api.createImportantDate({
+        label: label.trim(),
+        month: selected.getMonth() + 1,
+        day: selected.getDate(),
+      })
+      onDates([...dates, created])
+      setLabel('')
+      setDate('')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeDate = async (id) => {
+    setSaving(true)
+    try {
+      await api.deleteImportantDate(id)
+      onDates(dates.filter(item => item.id !== id))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const requestContact = () => {
+    if (tg?.requestContact) {
+      tg.requestContact(() => {
+        tg.showAlert?.('Если вы подтвердили передачу телефона, бот сохранит его в профиле.')
+      })
+    } else {
+      tg?.showAlert?.('Откройте чат с ботом и нажмите кнопку "Поделиться телефоном".')
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 pb-10">
+      <div className="bg-white px-4 py-4 border-b border-gray-100 flex items-center gap-3">
+        <button onClick={onBack} className="text-accent font-semibold text-sm">‹ Назад</button>
+        <h1 className="font-bold text-lg flex-1">Профиль</h1>
+      </div>
+      <div className="px-4 py-5 space-y-4">
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 flex items-center gap-3">
+          {user?.photo_url ? (
+            <img src={user.photo_url} alt="" className="w-14 h-14 rounded-full object-cover" />
+          ) : (
+            <div className="w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center text-xl font-bold">
+              {name[0] || 'D'}
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-gray-900 truncate">{name}</p>
+            <p className="text-xs text-gray-400">{user?.phone ? user.phone : 'Телефон не указан'}</p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 space-y-3">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Важные даты</p>
+          <p className="text-sm leading-relaxed text-gray-600">
+            Отметьте дни рождения, годовщины и другие важные события. Бот напомнит вам за неделю и предложит идеи цветов.
+          </p>
+          <input
+            value={label}
+            onChange={e => setLabel(e.target.value)}
+            placeholder="Например, день рождения мамы"
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-accent"
+          />
+          <input
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            type="date"
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-accent"
+          />
+          {error && <p className="text-sm text-red-500">{error}</p>}
+          <button disabled={saving} onClick={addDate} className="w-full py-3 rounded-2xl bg-accent text-white font-bold disabled:opacity-50">
+            Добавить дату
+          </button>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 space-y-2">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Календарь</p>
+          {dates.length === 0 ? (
+            <p className="text-sm text-gray-400 py-4 text-center">Пока нет важных дат</p>
+          ) : dates.map(item => (
+            <div key={item.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
+              <div className="w-12 h-12 rounded-2xl bg-pink-50 text-accent flex flex-col items-center justify-center">
+                <span className="text-base font-bold">{String(item.day).padStart(2, '0')}</span>
+                <span className="text-[10px] font-bold">{String(item.month).padStart(2, '0')}</span>
+              </div>
+              <span className="flex-1 text-sm font-semibold text-gray-800">{item.label}</span>
+              <button onClick={() => removeDate(item.id)} className="text-lg px-2 py-1">❌</button>
+            </div>
+          ))}
+        </div>
+
+        <button onClick={requestContact} className="w-full py-3 rounded-2xl bg-white border border-gray-100 text-sm font-bold text-gray-700">
+          📱 Поделиться телефоном
+        </button>
+      </div>
     </div>
   )
 }

@@ -63,6 +63,7 @@ async def create_tables_and_seed():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await _ensure_product_columns(conn)
+        await _ensure_user_columns(conn)
     await seed_defaults()
 
 
@@ -84,6 +85,25 @@ async def _ensure_product_columns(conn: AsyncConnection):
             await conn.execute(text(f"ALTER TABLE products ADD COLUMN IF NOT EXISTS {column} {ddl}"))
         else:
             await conn.execute(text(f"ALTER TABLE products ADD COLUMN {column} {ddl}"))
+
+
+async def _ensure_user_columns(conn: AsyncConnection):
+    def user_columns(sync_conn):
+        inspector = inspect(sync_conn)
+        return {col["name"] for col in inspector.get_columns("users")}
+
+    existing = await conn.run_sync(user_columns)
+    additions = {
+        "last_name": "VARCHAR(128)",
+        "photo_url": "VARCHAR(512)",
+    }
+    for column, ddl in additions.items():
+        if column in existing:
+            continue
+        if conn.dialect.name == "postgresql":
+            await conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {column} {ddl}"))
+        else:
+            await conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {ddl}"))
 
 
 async def seed_defaults():

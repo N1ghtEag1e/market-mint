@@ -4,7 +4,7 @@ const LINKS = [
   { icon: '🗓', label: 'Профиль / Важные даты', id: 'profile' },
 ]
 
-export default function Drawer({ open, onClose, onNavigate, isAdmin = false }) {
+export default function Drawer({ open, onClose, onNavigate, isAdmin = false, user = null }) {
   const handleNavigate = (id) => {
     onNavigate?.(id)
   }
@@ -12,6 +12,7 @@ export default function Drawer({ open, onClose, onNavigate, isAdmin = false }) {
   const links = isAdmin
     ? [...LINKS, { icon: '🛠', label: 'Управление магазинов', id: 'admin' }]
     : LINKS
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ')
 
   return (
     <>
@@ -24,12 +25,22 @@ export default function Drawer({ open, onClose, onNavigate, isAdmin = false }) {
           ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex items-center gap-3 px-4 py-5 border-b border-gray-100">
-          <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center">
-            <span className="text-white font-bold">D</span>
-          </div>
+          {user ? (
+            user.photo_url ? (
+              <img src={user.photo_url} alt="" className="w-10 h-10 rounded-full object-cover" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center">
+                <span className="text-white font-bold">{(name || 'D')[0]}</span>
+              </div>
+            )
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center">
+              <span className="text-white font-bold">D</span>
+            </div>
+          )}
           <div>
-            <div className="font-bold text-gray-900">Dobro Flowers</div>
-            <div className="text-xs text-gray-400">Магазин цветов</div>
+            <div className="font-bold text-gray-900">{user ? name || 'Профиль' : 'Dobro Flowers'}</div>
+            <div className="text-xs text-gray-400">{user ? user.phone || 'Telegram-профиль' : 'Магазин цветов'}</div>
           </div>
           <button onClick={onClose} className="ml-auto text-gray-400 text-xl leading-none">✕</button>
         </div>

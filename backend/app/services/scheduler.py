@@ -9,19 +9,16 @@ from app.config import settings
 
 scheduler = AsyncIOScheduler()
 
-DAY_NAMES = ["воскресенье", "понедельник", "вторник", "среду", "четверг", "пятницу", "субботу"]
+DAY_NAMES = ["понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье"]
 
 
 async def check_reminders():
     from app.bot import bot
     now = datetime.now()
-    target = datetime(now.year, now.month, now.day)
-
-    # Find dates that are 2 days away
     import datetime as dt
-    remind_date = (dt.date.today() + dt.timedelta(days=2))
+    remind_date = (dt.date.today() + dt.timedelta(days=7))
     t_month, t_day = remind_date.month, remind_date.day
-    day_name = DAY_NAMES[remind_date.weekday() + 1 if remind_date.weekday() < 6 else 0]
+    day_name = DAY_NAMES[remind_date.weekday()]
 
     async with async_session_maker() as db:
         result = await db.execute(
@@ -52,7 +49,7 @@ async def check_reminders():
 
         text = (
             f"🌷 <b>{entry.user.first_name or 'Привет'}!</b>\n\n"
-            f"В <b>{day_name}</b> — <b>{entry.label}</b>. Не забудь порадовать цветами!\n\n"
+            f"Через неделю, в <b>{day_name}</b>, — <b>{entry.label}</b>. Не забудь порадовать цветами!\n\n"
             f"<b>Идеи специально для тебя:</b>\n{picks_text}"
         )
         kb = {

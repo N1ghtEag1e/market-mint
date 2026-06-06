@@ -22,7 +22,7 @@ def _parse_init_data(init_data: str) -> dict:
     return pairs
 
 
-async def require_admin(authorization: str | None = Header(default=None)) -> int:
+def _user_from_authorization(authorization: str | None) -> dict:
     if not authorization or not authorization.startswith("tma "):
         raise HTTPException(401, "Telegram initData is required")
     data = _parse_init_data(authorization[4:])
@@ -30,9 +30,23 @@ async def require_admin(authorization: str | None = Header(default=None)) -> int
     if not user_raw:
         raise HTTPException(401, "Telegram user is required")
     try:
-        user_id = int(json.loads(user_raw)["id"])
+        return json.loads(user_raw)
+    except json.JSONDecodeError:
+        raise HTTPException(401, "Invalid Telegram user")
+
+
+async def require_telegram_user(authorization: str | None = Header(default=None)) -> dict:
+    user = _user_from_authorization(authorization)
+    try:
+        user["id"] = int(user["id"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "Invalid Telegram user")
+    return user
+
+
+async def require_admin(authorization: str | None = Header(default=None)) -> int:
+    user = await require_telegram_user(authorization)
+    user_id = user["id"]
     if user_id not in settings.admin_ids_list:
         raise HTTPException(403, "Admin access required")
     return user_id
