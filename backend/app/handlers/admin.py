@@ -2,7 +2,7 @@ from aiogram import Router, F
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 
 from app.config import settings
 from app.database import async_session_maker
@@ -14,6 +14,17 @@ router = Router()
 
 def is_admin(user_id: int) -> bool:
     return user_id in settings.admin_ids_list
+
+
+def admin_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="➕ Добавить товар")],
+            [KeyboardButton(text="📦 Список товаров")],
+            [KeyboardButton(text="❌ Выйти из режима админа")],
+        ],
+        resize_keyboard=True,
+    )
 
 
 class AddProduct(StatesGroup):
@@ -28,16 +39,18 @@ class AddProduct(StatesGroup):
 @router.message(Command("admin"))
 async def admin_menu(message: Message):
     if not is_admin(message.from_user.id):
+        await message.answer("Нет доступа к админ-панели.")
         return
-    kb = ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="➕ Добавить товар")],
-            [KeyboardButton(text="📦 Список товаров")],
-            [KeyboardButton(text="❌ Выйти из режима админа")],
-        ],
-        resize_keyboard=True,
-    )
-    await message.answer("🛠 <b>Админ-панель</b>", reply_markup=kb)
+    await message.answer("🛠 <b>Админ-панель</b>", reply_markup=admin_keyboard())
+
+
+@router.callback_query(F.data == "admin:menu")
+async def admin_menu_callback(callback: CallbackQuery):
+    if not callback.from_user or not is_admin(callback.from_user.id):
+        await callback.answer("Нет доступа", show_alert=True)
+        return
+    await callback.message.answer("🛠 <b>Админ-панель</b>", reply_markup=admin_keyboard())
+    await callback.answer()
 
 
 @router.message(F.text == "➕ Добавить товар")

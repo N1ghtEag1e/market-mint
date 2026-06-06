@@ -67,6 +67,7 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
           product_id: i.id,
           product_name: i.name,
           quantity: i.quantity,
+          unit_qty: i.qty || 1,
           price: i.price * i.quantity,
         })),
       })

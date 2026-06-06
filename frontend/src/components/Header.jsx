@@ -9,11 +9,11 @@ export default function Header({ cartCount, onBurger, onCart }) {
 
       {/* Logo placeholder */}
       <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
-        <span className="text-white text-sm font-bold">N</span>
+        <span className="text-white text-sm font-bold">D</span>
       </div>
 
       <div className="flex-1">
-        <h1 className="text-base font-bold leading-none">Название</h1>
+        <h1 className="text-base font-bold leading-none">Dobro Flowers</h1>
         <p className="text-xs text-gray-400 mt-0.5">Свежие цветы</p>
       </div>
 

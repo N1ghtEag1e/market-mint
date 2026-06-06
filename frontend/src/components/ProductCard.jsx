@@ -2,9 +2,14 @@ export default function ProductCard({ product, onOpen, cart, compact = false }) 
   const minPrice = product.variants?.[0]?.price ?? 0
   const inCart = cart.items.some(i => i.id === product.id)
   const img = product.images?.[0] || null
+  const isSoldOut = product.stock <= 0
+  const stockLabel = product.product_type === 'stem'
+    ? `${product.stock} стеблей`
+    : `${product.stock} букетов`
 
   const handleAdd = (e) => {
     e.stopPropagation()
+    if (isSoldOut) return
     if (product.variants?.length) {
       cart.addItem(product, product.variants[0])
     }
@@ -45,11 +50,12 @@ export default function ProductCard({ product, onOpen, cart, compact = false }) 
         <PriceBadge price={minPrice} />
         <button
           onClick={handleAdd}
+          disabled={isSoldOut}
           className={`absolute bottom-2 right-2 w-8 h-8 rounded-xl flex items-center justify-center
             text-white text-lg font-bold shadow transition-colors
-            ${inCart ? 'bg-green-500' : 'bg-accent'}`}
+            disabled:opacity-50 ${inCart ? 'bg-green-500' : 'bg-accent'}`}
         >
-          {inCart ? '✓' : '+'}
+          {isSoldOut ? '×' : inCart ? '✓' : '+'}
         </button>
         {product.is_new && (
           <span className="absolute top-2 left-2 bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
@@ -64,6 +70,7 @@ export default function ProductCard({ product, onOpen, cart, compact = false }) 
       </div>
       <div className="p-3">
         <p className="text-sm font-semibold text-gray-800 line-clamp-2 leading-snug">{product.name}</p>
+        <p className="text-[11px] text-gray-400 mt-1">{stockLabel}</p>
       </div>
     </div>
   )

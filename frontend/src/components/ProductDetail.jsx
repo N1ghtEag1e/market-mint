@@ -6,6 +6,10 @@ export default function ProductDetail({ product, cart, onBack }) {
   const imgs = product.images?.length ? product.images : []
 
   const inCart = cart.items.some(i => i.id === product.id && i.qty === selectedVariant?.qty)
+  const stockLabel = product.product_type === 'stem'
+    ? `Осталось ${product.stock} стеблей`
+    : `Букетов осталось ${product.stock}`
+  const careText = product.care_profile?.instructions || product.care_instructions
 
   const handleAdd = () => {
     if (!selectedVariant) return
@@ -67,7 +71,7 @@ export default function ProductDetail({ product, cart, onBack }) {
           <p className="mt-3 text-sm text-gray-500 leading-relaxed">{product.description}</p>
         )}
 
-        <p className="mt-2 text-xs text-gray-400">В наличии: {product.stock} шт.</p>
+        <p className="mt-2 text-xs text-gray-400">{stockLabel}</p>
 
         {/* Variants */}
         {product.variants?.length > 1 && (
@@ -93,10 +97,22 @@ export default function ProductDetail({ product, cart, onBack }) {
         )}
 
         {/* Care instructions */}
-        {product.care_instructions && (
+        {product.care_profile?.is_bouquet && (
+          <div className="mt-5 bg-green-50 rounded-2xl p-4">
+            <p className="text-xs font-bold text-green-700 uppercase tracking-widest mb-3">🌿 Хранение букета</p>
+            <div className="grid gap-2">
+              <CareRow label="Тип среза" value={product.care_profile.cut_type} />
+              <CareRow label="Температура воды" value={product.care_profile.water_temperature} />
+              <CareRow label="Количество воды" value={product.care_profile.water_amount} />
+            </div>
+            <p className="text-sm text-green-800 leading-relaxed mt-3">{product.care_profile.instructions}</p>
+          </div>
+        )}
+
+        {!product.care_profile?.is_bouquet && careText && (
           <div className="mt-5 bg-green-50 rounded-2xl p-4">
             <p className="text-xs font-bold text-green-700 uppercase tracking-widest mb-2">🌿 Уход</p>
-            <p className="text-sm text-green-800 leading-relaxed">{product.care_instructions}</p>
+            <p className="text-sm text-green-800 leading-relaxed">{careText}</p>
           </div>
         )}
       </div>
@@ -114,6 +130,15 @@ export default function ProductDetail({ product, cart, onBack }) {
           {product.stock === 0 ? 'Нет в наличии' : inCart ? '✓ В корзине — убрать' : 'Добавить в корзину'}
         </button>
       </div>
+    </div>
+  )
+}
+
+function CareRow({ label, value }) {
+  return (
+    <div className="flex justify-between gap-3 text-sm">
+      <span className="text-green-700/70">{label}</span>
+      <span className="font-semibold text-green-900 text-right">{value}</span>
     </div>
   )
 }

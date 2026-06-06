@@ -6,6 +6,7 @@ class OrderItemIn(BaseModel):
     product_name: str
     quantity: int
     price: int
+    unit_qty: int = 1
 
 
 class OrderCreate(BaseModel):

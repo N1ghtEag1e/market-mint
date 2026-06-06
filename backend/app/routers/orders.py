@@ -13,20 +13,32 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 @router.post("", response_model=OrderOut)
 async def create_order(data: OrderCreate, db: AsyncSession = Depends(get_db)):
     # Stock check
+    stock_products: dict[int, Product] = {}
+    needed_by_product: dict[int, int] = {}
     for item in data.items:
         result = await db.execute(select(Product).where(Product.id == item.product_id))
         product = result.scalar_one_or_none()
         if not product:
             raise HTTPException(400, f"Product {item.product_id} not found")
-        if product.stock < item.quantity:
+        stock_products[item.product_id] = product
+        needed_by_product[item.product_id] = needed_by_product.get(item.product_id, 0) + item.quantity * item.unit_qty
+
+    for product_id, needed in needed_by_product.items():
+        product = stock_products[product_id]
+        if product.stock < needed:
             raise HTTPException(400, f"Not enough stock: {product.name}")
 
     # Deduct stock and increment purchase_count
+    depleted_products = []
+    for product_id, needed in needed_by_product.items():
+        product = stock_products[product_id]
+        product.stock -= needed
+        if product.stock <= 0:
+            product.stock = 0
+            product.is_hidden = True
+            depleted_products.append(product.name)
     for item in data.items:
-        result = await db.execute(select(Product).where(Product.id == item.product_id))
-        product = result.scalar_one_or_none()
-        product.stock -= item.quantity
-        product.purchase_count += item.quantity
+        stock_products[item.product_id].purchase_count += item.quantity
 
     # Find or create user
     user = None
@@ -89,6 +101,13 @@ async def create_order(data: OrderCreate, db: AsyncSession = Depends(get_db)):
         )
         for admin_id in settings.admin_ids_list:
             await bot.send_message(admin_id, msg, parse_mode="HTML")
+        for product_name in depleted_products:
+            depleted_msg = (
+                f"⚠️ <b>Товар закончился</b>\n\n"
+                f"{product_name} скрыт из каталога автоматически."
+            )
+            for admin_id in settings.admin_ids_list:
+                await bot.send_message(admin_id, depleted_msg, parse_mode="HTML")
     except Exception as e:
         print(f"Admin notify error: {e}")
 

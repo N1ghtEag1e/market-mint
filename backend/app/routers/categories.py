@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from app.auth import require_admin
 from app.database import get_db
 from app.models import Category
 from app.schemas.category import CategoryCreate, CategoryOut
@@ -16,7 +17,11 @@ async def list_categories(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("", response_model=CategoryOut)
-async def create_category(data: CategoryCreate, db: AsyncSession = Depends(get_db)):
+async def create_category(
+    data: CategoryCreate,
+    db: AsyncSession = Depends(get_db),
+    _admin_id: int = Depends(require_admin),
+):
     existing = await db.execute(select(Category).where(Category.slug == data.slug))
     if existing.scalar_one_or_none():
         raise HTTPException(409, "Category slug already exists")
@@ -28,7 +33,11 @@ async def create_category(data: CategoryCreate, db: AsyncSession = Depends(get_d
 
 
 @router.delete("/{category_id}")
-async def delete_category(category_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_category(
+    category_id: int,
+    db: AsyncSession = Depends(get_db),
+    _admin_id: int = Depends(require_admin),
+):
     result = await db.execute(select(Category).where(Category.id == category_id))
     cat = result.scalar_one_or_none()
     if not cat:
