@@ -5,6 +5,22 @@ function adminHeaders() {
   return tg?.initData ? { Authorization: `tma ${tg.initData}` } : {}
 }
 
+function formatApiError(err, fallback) {
+  const detail = err?.detail
+  if (Array.isArray(detail)) {
+    return detail
+      .map(item => {
+        const field = Array.isArray(item.loc) ? item.loc.filter(x => x !== 'body').join('.') : ''
+        return [field, item.msg].filter(Boolean).join(': ')
+      })
+      .join('\n')
+  }
+  if (detail && typeof detail === 'object') {
+    return JSON.stringify(detail)
+  }
+  return detail || err?.message || fallback
+}
+
 async function req(path, options = {}) {
   const res = await fetch(BASE + path, {
     headers: { 'Content-Type': 'application/json', ...options.headers },
@@ -12,7 +28,7 @@ async function req(path, options = {}) {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.detail || `HTTP ${res.status}`)
+    throw new Error(formatApiError(err, `HTTP ${res.status}`))
   }
   return res.json()
 }
@@ -31,7 +47,11 @@ export const api = {
       method: 'POST',
       headers: adminHeaders(),
       body: fd,
-    }).then(r => r.json())
+    }).then(async r => {
+      const data = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(formatApiError(data, `HTTP ${r.status}`))
+      return data
+    })
   },
   admin: {
     getProducts: () => req('/api/admin/products', { headers: adminHeaders() }),

@@ -18,6 +18,13 @@ const emptyProduct = {
   images: [],
 }
 
+function parseIntField(value) {
+  const normalized = String(value ?? '').replace(/\s+/g, '').replace(',', '.')
+  if (!normalized) return null
+  const number = Number(normalized)
+  return Number.isInteger(number) && number > 0 ? number : null
+}
+
 export default function AdminPanel({ onBack }) {
   const [tab, setTab] = useState('products')
   const [products, setProducts] = useState([])
@@ -86,12 +93,16 @@ export default function AdminPanel({ onBack }) {
 
   const variants = () => {
     if (form.productType === 'bouquet') {
-      return [{ qty: 1, price: Number(form.bouquetPrice || 0) }]
+      const price = parseIntField(form.bouquetPrice)
+      return price ? [{ qty: 1, price }] : []
     }
     const result = []
-    if (form.stemPrice) result.push({ qty: 1, price: Number(form.stemPrice) })
-    if (form.packQty && form.packPrice) {
-      result.push({ qty: Number(form.packQty), price: Number(form.packPrice) })
+    const stemPrice = parseIntField(form.stemPrice)
+    const packQty = parseIntField(form.packQty)
+    const packPrice = parseIntField(form.packPrice)
+    if (stemPrice) result.push({ qty: 1, price: stemPrice })
+    if (packQty && packPrice) {
+      result.push({ qty: packQty, price: packPrice })
     }
     return result
   }
@@ -99,20 +110,22 @@ export default function AdminPanel({ onBack }) {
   const submitProduct = async () => {
     setError('')
     if (!form.name.trim()) return setError('Введите название товара')
-    if (!variants().length || variants().some(v => !v.price || !v.qty)) return setError('Укажите цену')
-    if (!form.stock) return setError('Укажите остаток на складе')
+    const productVariants = variants()
+    const stock = parseIntField(form.stock)
+    if (!productVariants.length) return setError('Укажите цену целым числом без копеек')
+    if (!stock) return setError('Укажите остаток на складе целым числом')
     setSaving(true)
     try {
       await api.admin.createProduct({
         name: form.name,
         description: form.description || null,
         product_type: form.productType,
-        variants: variants(),
+        variants: productVariants,
         images: form.images,
         category_id: form.categoryId ? Number(form.categoryId) : null,
         care_profile_id: form.careProfileId && form.careProfileId !== 'other' ? Number(form.careProfileId) : null,
         care_instructions: form.careProfileId === 'other' ? form.customCare : null,
-        stock: Number(form.stock),
+        stock,
       })
       setForm(emptyProduct)
       await load()
