@@ -22,9 +22,10 @@ function formatApiError(err, fallback) {
 }
 
 async function req(path, options = {}) {
+  const { headers, ...fetchOptions } = options
   const res = await fetch(BASE + path, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
+    ...fetchOptions,
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
