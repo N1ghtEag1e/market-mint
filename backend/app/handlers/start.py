@@ -17,7 +17,7 @@ async def cmd_start(message: Message):
     ]]
     if message.from_user and message.from_user.id in settings.admin_ids_list:
         buttons.append([InlineKeyboardButton(
-            text="🛠 Админ-панель",
+            text="🛠 Управление магазинов",
             web_app=WebAppInfo(url=f"{settings.webapp_url}/index.html?admin=1"),
         )])
     kb = InlineKeyboardMarkup(inline_keyboard=buttons)

@@ -39,9 +39,9 @@ class AddProduct(StatesGroup):
 @router.message(Command("admin"))
 async def admin_menu(message: Message):
     if not is_admin(message.from_user.id):
-        await message.answer("Нет доступа к админ-панели.")
+        await message.answer("Нет доступа к управлению магазином.")
         return
-    await message.answer("🛠 <b>Админ-панель</b>", reply_markup=admin_keyboard())
+    await message.answer("🛠 <b>Управление магазинов</b>", reply_markup=admin_keyboard())
 
 
 @router.callback_query(F.data == "admin:menu")
@@ -49,7 +49,7 @@ async def admin_menu_callback(callback: CallbackQuery):
     if not callback.from_user or not is_admin(callback.from_user.id):
         await callback.answer("Нет доступа", show_alert=True)
         return
-    await callback.message.answer("🛠 <b>Админ-панель</b>", reply_markup=admin_keyboard())
+    await callback.message.answer("🛠 <b>Управление магазинов</b>", reply_markup=admin_keyboard())
     await callback.answer()
 
 

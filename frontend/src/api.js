@@ -55,6 +55,7 @@ export const api = {
     })
   },
   admin: {
+    getDashboard: () => req('/api/admin/dashboard', { headers: adminHeaders() }),
     getProducts: () => req('/api/admin/products', { headers: adminHeaders() }),
     createProduct: (data) => req('/api/admin/products', {
       method: 'POST',

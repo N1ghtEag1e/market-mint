@@ -1,13 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
-
-const EMOJIS = [
-  '💐', '🌹', '🌷', '🌸', '🌺', '🌻', '🌼', '🪻', '🌿', '🍃', '✨', '💫',
-  '🤍', '❤️', '🩷', '💛', '💜', '💝', '🎁', '🎂', '🥂', '💍', '🕊️', '☀️',
-  '🌙', '⭐', '🔥', '🍓', '🍑', '🍋', '🧡', '💚', '💙', '🖤', '😊', '😍',
-  '🥰', '😘', '🤗', '🙏', '👩', '👨', '👶', '👵', '👑', '🎀', '🧸', '💌',
-  '🏠', '🚚', '📦', '📍', '🗓️', '⏰', '✅', '🔔', '🛍️', '📌', '🌈', '❄️',
-]
 
 const emptyProduct = {
   name: '',
@@ -52,6 +44,7 @@ function productToForm(product) {
 }
 
 export default function AdminPanel({ onBack }) {
+  const emojiInputRef = useRef(null)
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [careProfiles, setCareProfiles] = useState([])
@@ -292,7 +285,7 @@ export default function AdminPanel({ onBack }) {
     : `Букетов осталось ${product.stock}`
 
   return (
-    <AdminShell title="Админ-панель" onBack={onBack}>
+    <AdminShell title="Управление магазинов" onBack={onBack}>
       {error && <div className="bg-red-50 text-red-600 rounded-2xl px-4 py-3 text-sm whitespace-pre-line">{error}</div>}
 
       <Section title="Товары">
@@ -342,6 +335,7 @@ export default function AdminPanel({ onBack }) {
             categories={categories}
             emojiOpen={emojiOpen}
             setEmojiOpen={setEmojiOpen}
+            emojiInputRef={emojiInputRef}
             createCategory={createCategory}
             deleteCategory={deleteCategory}
             saving={saving}
@@ -443,41 +437,36 @@ function ProductForm({ form, setForm, updateForm, categories, careProfiles, uplo
   )
 }
 
-function CategoryEditor({ categoryForm, setCategoryForm, categories, emojiOpen, setEmojiOpen, createCategory, deleteCategory, saving }) {
+function CategoryEditor({ categoryForm, setCategoryForm, categories, emojiOpen, setEmojiOpen, emojiInputRef, createCategory, deleteCategory, saving }) {
+  const openEmojiInput = () => {
+    setEmojiOpen(true)
+    setTimeout(() => {
+      emojiInputRef.current?.focus()
+      emojiInputRef.current?.select()
+    }, 60)
+  }
+
   return (
     <div className="space-y-4">
       <Section title="Новая категория">
         <Field label="Название" value={categoryForm.name} onChange={e => setCategoryForm(f => ({ ...f, name: e.target.value }))} placeholder="Для мамы" />
         <button
-          onClick={() => setEmojiOpen(true)}
+          onClick={openEmojiInput}
           className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200"
         >
           <span className="text-sm font-bold text-gray-700">Выбрать эмодзи</span>
           <span className="text-2xl">{categoryForm.emoji}</span>
         </button>
         {emojiOpen && (
-          <div className="rounded-2xl border border-gray-100 bg-gray-50 p-3 max-h-64 overflow-y-auto">
-            <div className="grid grid-cols-8 gap-2">
-              {EMOJIS.map(emoji => (
-                <button
-                  key={emoji}
-                  onClick={() => {
-                    setCategoryForm(f => ({ ...f, emoji }))
-                    setEmojiOpen(false)
-                  }}
-                  className="h-10 rounded-xl bg-white border border-gray-100 text-xl"
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
+          <div className="rounded-2xl border border-gray-100 bg-gray-50 p-3">
             <input
+              ref={emojiInputRef}
               autoFocus
               inputMode="text"
               value={categoryForm.emoji}
               onChange={e => setCategoryForm(f => ({ ...f, emoji: e.target.value.slice(0, 4) }))}
-              className="mt-3 w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-xl outline-none focus:border-accent"
-              placeholder="Или вставьте любой эмодзи"
+              className="w-full px-3 py-3 rounded-xl border border-gray-200 bg-white text-2xl outline-none focus:border-accent"
+              placeholder="🌸"
             />
           </div>
         )}
@@ -528,26 +517,22 @@ function ProductRow({ product, stockLabel, onToggle, onEdit, onDelete }) {
 
 function FanMenu({ open, onToggle, onAction }) {
   const actions = [
-    { id: 'product', label: 'Товар', angle: -130 },
-    { id: 'category', label: 'Категория', angle: -90 },
-    { id: 'info', label: 'Информация', angle: -50 },
+    { id: 'product', label: 'Товар', x: -104, y: -94 },
+    { id: 'category', label: 'Категория', x: 0, y: -152 },
+    { id: 'info', label: 'Информация', x: 104, y: -94 },
   ]
   return (
     <div className="fixed left-1/2 bottom-6 z-50 -translate-x-1/2">
       <div className="relative w-20 h-20">
         {actions.map(action => {
-          const radius = 92
-          const rad = action.angle * Math.PI / 180
-          const x = Math.cos(rad) * radius
-          const y = Math.sin(rad) * radius
           return (
             <button
               key={action.id}
               onClick={() => onAction(action.id)}
-              className="absolute left-1/2 top-1/2 whitespace-nowrap rounded-2xl bg-white px-4 py-2 text-sm font-bold text-gray-800 shadow-lg border border-gray-100 transition-all duration-300 ease-out"
+              className="absolute left-1/2 top-1/2 w-[104px] rounded-2xl bg-white px-3 py-2.5 text-center text-[13px] font-bold text-gray-800 shadow-lg border border-gray-100 transition-all duration-300 ease-out"
               style={{
                 transform: open
-                  ? `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(1)`
+                  ? `translate(calc(-50% + ${action.x}px), calc(-50% + ${action.y}px)) scale(1)`
                   : 'translate(-50%, -50%) scale(0.35)',
                 opacity: open ? 1 : 0,
                 pointerEvents: open ? 'auto' : 'none',
@@ -559,10 +544,11 @@ function FanMenu({ open, onToggle, onAction }) {
         })}
         <button
           onClick={onToggle}
-          className={`absolute left-1/2 top-1/2 w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent text-white text-4xl shadow-2xl transition-transform duration-300 ${open ? 'rotate-45' : 'rotate-0'}`}
+          className={`absolute left-1/2 top-1/2 w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-2xl transition-transform duration-300 ${open ? 'rotate-45' : 'rotate-0'}`}
           aria-label="Добавить"
         >
-          +
+          <span className="absolute left-1/2 top-1/2 block h-1 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+          <span className="absolute left-1/2 top-1/2 block h-7 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
         </button>
       </div>
     </div>

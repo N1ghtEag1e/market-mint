@@ -22,6 +22,7 @@ export default function App() {
   const [featured, setFeatured] = useState(null)
   const [categories, setCategories] = useState([])
   const [infoBlocks, setInfoBlocks] = useState([])
+  const [isAdmin, setIsAdmin] = useState(false)
   const [activeCategory, setActiveCategory] = useState('all')
   const [loading, setLoading] = useState(true)
   const [lastOrder, setLastOrder] = useState(null)
@@ -45,6 +46,12 @@ export default function App() {
       })
       .catch(console.error)
       .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    api.admin.getDashboard()
+      .then(() => setIsAdmin(true))
+      .catch(() => setIsAdmin(false))
   }, [])
 
   // Telegram MainButton
@@ -123,6 +130,7 @@ export default function App() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onNavigate={openMenuPage}
+        isAdmin={isAdmin}
       />
       <CartDrawer
         open={cartOpen}

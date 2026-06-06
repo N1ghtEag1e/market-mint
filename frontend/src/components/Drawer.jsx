@@ -4,10 +4,14 @@ const LINKS = [
   { icon: '🗓', label: 'Профиль / Важные даты', id: 'profile' },
 ]
 
-export default function Drawer({ open, onClose, onNavigate }) {
+export default function Drawer({ open, onClose, onNavigate, isAdmin = false }) {
   const handleNavigate = (id) => {
     onNavigate?.(id)
   }
+
+  const links = isAdmin
+    ? [...LINKS, { icon: '🛠', label: 'Управление магазинов', id: 'admin' }]
+    : LINKS
 
   return (
     <>
@@ -31,7 +35,7 @@ export default function Drawer({ open, onClose, onNavigate }) {
         </div>
 
         <nav className="flex-1 py-2">
-          {LINKS.map(link => (
+          {links.map(link => (
             <button
               key={link.id}
               onClick={() => handleNavigate(link.id)}
