@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from aiogram.types import Update
+from aiogram.types import MenuButtonWebApp, Update, WebAppInfo
 import os
 
 from app.config import settings
@@ -21,6 +21,12 @@ async def lifespan(app: FastAPI):
     dp.include_router(start.router)
     dp.include_router(admin.router)
     start_scheduler()
+    await bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(
+            text="Open",
+            web_app=WebAppInfo(url=f"{settings.webapp_url}/index.html"),
+        )
+    )
     if settings.bot_mode == "webhook":
         if not settings.webhook_url:
             raise RuntimeError("WEBHOOK_URL is required when BOT_MODE=webhook")

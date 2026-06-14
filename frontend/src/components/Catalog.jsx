@@ -1,7 +1,7 @@
 import ProductCard from './ProductCard'
 
 export default function Catalog({ products, featured, categories, activeCategory, onCategory, onProduct, cart }) {
-  const allCategories = [{ id: 'all', slug: 'all', name: 'Все', emoji: '🌷' }, ...categories]
+  const allCategories = [{ id: 'all', slug: 'all', name: 'Все', emoji: '' }, ...categories]
 
   return (
     <main className="pb-28">
@@ -35,7 +35,7 @@ export default function Catalog({ products, featured, categories, activeCategory
               </HScroll>
             </Section>
           )}
-          <div className="px-4 pt-2 pb-1 text-xs font-bold text-gray-400 uppercase tracking-widest">
+          <div className="px-4 pt-2 pb-1 text-xs font-bold app-faint uppercase tracking-widest">
             Весь каталог
           </div>
         </>
@@ -52,9 +52,9 @@ export default function Catalog({ products, featured, categories, activeCategory
                 whitespace-nowrap transition-all
                 ${activeCategory === (cat.slug || cat.id)
                   ? 'bg-accent text-white shadow-sm'
-                  : 'bg-white text-gray-600 border border-gray-200'}`}
+                  : 'app-surface app-muted border'}`}
             >
-              <span>{cat.emoji}</span>
+              {cat.emoji && <span>{cat.emoji}</span>}
               <span>{cat.name}</span>
             </button>
           ))}
@@ -64,7 +64,7 @@ export default function Catalog({ products, featured, categories, activeCategory
       {/* Grid */}
       <div className="px-4 grid grid-cols-2 gap-3 slide-up">
         {products.length === 0 ? (
-          <div className="col-span-2 text-center py-16 text-gray-400 text-sm">
+          <div className="col-span-2 text-center py-16 app-faint text-sm">
             Товары не найдены
           </div>
         ) : (
@@ -80,7 +80,7 @@ export default function Catalog({ products, featured, categories, activeCategory
 function Section({ title, children }) {
   return (
     <div className="mb-1">
-      <div className="px-4 pt-4 pb-2 text-sm font-bold text-gray-700">{title}</div>
+      <div className="px-4 pt-4 pb-2 text-sm font-bold app-text">{title}</div>
       {children}
     </div>
   )

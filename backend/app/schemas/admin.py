@@ -18,6 +18,7 @@ class InfoBlockOut(BaseModel):
     key: str
     title: str
     content: str
+    image_url: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -25,3 +26,4 @@ class InfoBlockOut(BaseModel):
 class InfoBlockUpdate(BaseModel):
     title: str
     content: str
+    image_url: str | None = None

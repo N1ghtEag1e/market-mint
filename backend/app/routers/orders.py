@@ -10,6 +10,13 @@ from app.config import settings
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 
+NON_STOCK_PRODUCT_TYPES = {"service", "info_card"}
+
+
+def tracks_stock(product: Product) -> bool:
+    return product.product_type not in NON_STOCK_PRODUCT_TYPES
+
+
 @router.post("", response_model=OrderOut)
 async def create_order(data: OrderCreate, db: AsyncSession = Depends(get_db)):
     # Stock check
@@ -25,6 +32,8 @@ async def create_order(data: OrderCreate, db: AsyncSession = Depends(get_db)):
 
     for product_id, needed in needed_by_product.items():
         product = stock_products[product_id]
+        if not tracks_stock(product):
+            continue
         if product.stock < needed:
             raise HTTPException(400, f"Not enough stock: {product.name}")
 
@@ -32,6 +41,8 @@ async def create_order(data: OrderCreate, db: AsyncSession = Depends(get_db)):
     depleted_products = []
     for product_id, needed in needed_by_product.items():
         product = stock_products[product_id]
+        if not tracks_stock(product):
+            continue
         product.stock -= needed
         if product.stock <= 0:
             product.stock = 0

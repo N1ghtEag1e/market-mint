@@ -65,9 +65,9 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
         total: cart.total,
         items: cart.items.map(i => ({
           product_id: i.id,
-          product_name: i.name,
+          product_name: [i.name, i.optionLabel].filter(Boolean).join(' · '),
           quantity: i.quantity,
-          unit_qty: i.qty || 1,
+          unit_qty: i.unitQty || i.qty || 1,
           price: i.price * i.quantity,
         })),
       })
@@ -80,8 +80,8 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-32">
-      <div className="bg-white px-4 py-4 border-b border-gray-100 flex items-center gap-3">
+    <div className="min-h-screen app-bg pb-32">
+      <div className="app-header px-4 py-4 border-b flex items-center gap-3">
         <button onClick={onBack} className="text-accent font-semibold text-sm">‹ Назад</button>
         <h1 className="font-bold text-lg flex-1">Оформление заказа</h1>
       </div>
@@ -95,7 +95,7 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
               <button key={d.value} onClick={() => { setDate(d.value); setSlot('') }}
                 className={`flex-shrink-0 flex flex-col items-center px-3 py-2.5 rounded-xl border
                   text-sm font-semibold transition-all min-w-[62px]
-                  ${date === d.value ? 'bg-accent text-white border-accent' : 'bg-white text-gray-700 border-gray-200'}`}>
+                  ${date === d.value ? 'bg-accent text-white border-accent' : 'app-surface app-text border'}`}>
                 <span className="text-[10px] font-semibold uppercase opacity-70">{d.label}</span>
                 <span className="mt-0.5">{d.date}</span>
               </button>
@@ -109,7 +109,7 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
             {availableSlots.map(s => (
               <button key={s} onClick={() => setSlot(s)}
                 className={`py-2.5 rounded-xl border text-sm font-semibold transition-all
-                  ${slot === s ? 'bg-accent text-white border-accent' : 'bg-white text-gray-700 border-gray-200'}`}>
+                  ${slot === s ? 'bg-accent text-white border-accent' : 'app-surface app-text border'}`}>
                 {s}
               </button>
             ))}
@@ -129,11 +129,11 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
         </Block>
 
         {/* Gift toggle */}
-        <div className="bg-white rounded-2xl p-4 border border-gray-100">
+        <div className="app-surface rounded-2xl p-4 border">
           <label className="flex items-center gap-3 cursor-pointer">
             <div className="flex-1">
-              <p className="font-semibold text-sm text-gray-800">Это подарок 🎁</p>
-              <p className="text-xs text-gray-400 mt-0.5">Доставить другому человеку</p>
+              <p className="font-semibold text-sm app-text">Это подарок 🎁</p>
+              <p className="text-xs app-faint mt-0.5">Доставить другому человеку</p>
             </div>
             <div
               onClick={() => setIsGift(g => !g)}
@@ -144,7 +144,7 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
             </div>
           </label>
           {isGift && (
-            <div className="mt-3 space-y-2 pt-3 border-t border-gray-100">
+            <div className="mt-3 space-y-2 pt-3 border-t app-border">
               <Field label="Имя получателя" value={recipient.name}
                 onChange={e => setRecipient(r => ({ ...r, name: e.target.value }))} placeholder="Мария Иванова" />
               <Field label="Телефон получателя" value={recipient.phone}
@@ -154,15 +154,19 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
         </div>
 
         {/* Summary */}
-        <div className="bg-white rounded-2xl p-4 border border-gray-100">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Состав заказа</p>
+        <div className="app-surface rounded-2xl p-4 border">
+          <p className="text-xs font-bold app-faint uppercase tracking-widest mb-3">Состав заказа</p>
           {cart.items.map(item => (
-            <div key={item.key} className="flex justify-between text-sm text-gray-700 mb-1.5">
-              <span>{item.name} × {item.quantity}</span>
+            <div key={item.key} className="flex justify-between text-sm app-muted mb-1.5">
+              <span>
+                {[item.name, item.optionLabel].filter(Boolean).join(' · ')}
+                {' × '}
+                {item.unitQty > 1 ? item.unitQty : item.quantity}
+              </span>
               <span className="font-semibold">{(item.price * item.quantity).toLocaleString('ru-RU')} ₽</span>
             </div>
           ))}
-          <div className="flex justify-between font-bold text-base mt-3 pt-3 border-t border-gray-100">
+          <div className="flex justify-between font-bold text-base mt-3 pt-3 border-t app-border">
             <span>Итого</span>
             <span className="text-accent">{cart.total.toLocaleString('ru-RU')} ₽</span>
           </div>
@@ -171,7 +175,7 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
         {error && <p className="text-red-500 text-sm text-center">{error}</p>}
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-4 py-3">
+      <div className="fixed bottom-0 left-0 right-0 app-header border-t px-4 py-3">
         <button
           onClick={submit}
           disabled={loading}
@@ -187,8 +191,8 @@ export default function OrderForm({ cart, onSuccess, onBack }) {
 
 function Block({ title, children }) {
   return (
-    <div className="bg-white rounded-2xl p-4 border border-gray-100">
-      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">{title}</p>
+    <div className="app-surface rounded-2xl p-4 border">
+      <p className="text-xs font-bold app-faint uppercase tracking-widest mb-3">{title}</p>
       {children}
     </div>
   )
@@ -197,14 +201,14 @@ function Block({ title, children }) {
 function Field({ label, value, onChange, placeholder, type = 'text' }) {
   return (
     <div className="mb-2">
-      <label className="text-xs text-gray-400 font-semibold">{label}</label>
+      <label className="text-xs app-faint font-semibold">{label}</label>
       <input
         type={type}
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className="mt-1 w-full px-3 py-2.5 rounded-xl border border-gray-200
-          text-sm text-gray-800 outline-none focus:border-accent transition-colors bg-gray-50"
+        className="mt-1 w-full px-3 py-2.5 rounded-xl border
+          text-sm outline-none focus:border-accent transition-colors app-input"
       />
     </div>
   )

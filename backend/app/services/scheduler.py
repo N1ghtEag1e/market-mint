@@ -54,7 +54,7 @@ async def check_reminders():
         )
         kb = {
             "inline_keyboard": [[{
-                "text": f"🌷 Открыть {settings.shop_name}",
+                "text": f"🍃 Открыть {settings.shop_name}",
                 "web_app": {"url": f"{settings.webapp_url}/index.html"}
             }]]
         }

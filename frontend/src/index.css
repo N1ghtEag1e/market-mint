@@ -5,8 +5,118 @@
 * { -webkit-tap-highlight-color: transparent; }
 
 body {
+  background: var(--app-bg);
+  color: var(--app-text);
   padding-bottom: env(safe-area-inset-bottom);
   overscroll-behavior: none;
+}
+
+:root,
+:root[data-theme="mint"] {
+  --app-bg: #F0FFFA;
+  --app-surface: #ffffff;
+  --app-header: rgba(255,255,255,0.9);
+  --app-soft: #D9FAF1;
+  --app-input: #F0FFFA;
+  --app-text: #111827;
+  --app-muted: #6b7280;
+  --app-faint: #9ca3af;
+  --app-border: #e5f2ee;
+  --app-shadow: 0 18px 45px rgba(17, 24, 39, 0.12);
+  --app-overlay: rgba(0,0,0,0.4);
+  --tg-theme-bg-color: #F0FFFA;
+  --tg-theme-secondary-bg-color: #D9FAF1;
+  --tg-theme-button-color: #6B77A9;
+  --tg-theme-button-text-color: #ffffff;
+}
+
+:root[data-theme="light"] {
+  --app-bg: #f8fafc;
+  --app-surface: #ffffff;
+  --app-header: rgba(255,255,255,0.92);
+  --app-soft: #eefcf7;
+  --app-input: #f8fafc;
+  --app-text: #111827;
+  --app-muted: #64748b;
+  --app-faint: #94a3b8;
+  --app-border: #e5e7eb;
+  --app-shadow: 0 18px 45px rgba(15, 23, 42, 0.1);
+  --app-overlay: rgba(0,0,0,0.4);
+  --tg-theme-bg-color: #f8fafc;
+  --tg-theme-secondary-bg-color: #eefcf7;
+  --tg-theme-button-color: #6B77A9;
+  --tg-theme-button-text-color: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #16111f;
+  --app-surface: #221a30;
+  --app-header: rgba(34,26,48,0.94);
+  --app-soft: #2e263e;
+  --app-input: #171322;
+  --app-text: #f8fafc;
+  --app-muted: #b7c6d9;
+  --app-faint: #7f8aa3;
+  --app-border: #3a304c;
+  --app-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+  --app-overlay: rgba(0,0,0,0.58);
+  --tg-theme-bg-color: #16111f;
+  --tg-theme-secondary-bg-color: #221a30;
+  --tg-theme-button-color: #90CACD;
+  --tg-theme-button-text-color: #ffffff;
+}
+
+@layer components {
+  .app-bg {
+    background: var(--app-bg);
+    color: var(--app-text);
+  }
+
+  .app-surface {
+    background: var(--app-surface);
+    color: var(--app-text);
+    border-color: var(--app-border);
+  }
+
+  .app-header {
+    background: var(--app-header);
+    color: var(--app-text);
+    border-color: var(--app-border);
+  }
+
+  .app-soft {
+    background: var(--app-soft);
+  }
+
+  .app-input {
+    background: var(--app-input);
+    color: var(--app-text);
+    border-color: var(--app-border);
+  }
+
+  .app-text {
+    color: var(--app-text);
+  }
+
+  .app-muted {
+    color: var(--app-muted);
+  }
+
+  .app-faint {
+    color: var(--app-faint);
+  }
+
+  .app-border {
+    border-color: var(--app-border);
+  }
+
+  .app-overlay {
+    background: var(--app-overlay);
+  }
+
+  .app-card-shadow {
+    box-shadow: var(--app-shadow);
+  }
 }
 
 .slide-up {

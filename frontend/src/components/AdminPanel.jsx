@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
+import {
+  defaultSubtypeFor,
+  effectiveProductType,
+  normalizeProductType,
+  subcategoriesFor,
+  tracksStock,
+  typeLabel,
+} from '../productConfig'
 
 const emptyProduct = {
   name: '',
   description: '',
-  productType: 'bouquet',
+  productType: 'flower_bouquet',
   bouquetPrice: '',
   stemPrice: '',
   packQty: '',
   packPrice: '',
-  careProfileId: '',
-  customCare: '',
   categoryId: '',
   stock: '',
   images: [],
@@ -27,16 +33,20 @@ function productToForm(product) {
   const variants = product.variants || []
   const single = variants.find(v => v.qty === 1)
   const pack = variants.find(v => v.qty > 1)
+  const categorySlug = product.category?.slug || 'flowers'
+  const normalizedType = normalizeProductType(product.product_type)
+  const allowedTypes = subcategoriesFor(categorySlug).map(item => item.id)
+  const productType = allowedTypes.includes(normalizedType)
+    ? normalizedType
+    : defaultSubtypeFor(categorySlug)
   return {
     name: product.name || '',
     description: product.description || '',
-    productType: product.product_type || 'bouquet',
-    bouquetPrice: product.product_type === 'bouquet' ? String(variants[0]?.price || '') : '',
-    stemPrice: product.product_type === 'stem' ? String(single?.price || '') : '',
-    packQty: product.product_type === 'stem' ? String(pack?.qty || '') : '',
-    packPrice: product.product_type === 'stem' ? String(pack?.price || '') : '',
-    careProfileId: product.care_profile_id ? String(product.care_profile_id) : product.care_instructions ? 'other' : '',
-    customCare: product.care_instructions || '',
+    productType,
+    bouquetPrice: productType === 'flower_stem' ? '' : String(variants[0]?.price || ''),
+    stemPrice: productType === 'flower_stem' ? String(single?.price || '') : '',
+    packQty: productType === 'flower_stem' ? String(pack?.qty || '') : '',
+    packPrice: productType === 'flower_stem' ? String(pack?.price || '') : '',
     categoryId: product.category_id ? String(product.category_id) : '',
     stock: String(product.stock || ''),
     images: product.images || [],
@@ -59,20 +69,14 @@ export default function AdminPanel({ onBack }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const bouquetCare = useMemo(
-    () => careProfiles.find(c => c.is_bouquet),
-    [careProfiles],
-  )
+  const defaultCategoryId = useMemo(() => {
+    const flowers = categories.find(c => c.slug === 'flowers')
+    return flowers ? String(flowers.id) : categories[0] ? String(categories[0].id) : ''
+  }, [categories])
 
   useEffect(() => {
     load()
   }, [])
-
-  useEffect(() => {
-    if (form.productType === 'bouquet' && bouquetCare && !form.careProfileId) {
-      setForm(f => ({ ...f, careProfileId: String(bouquetCare.id) }))
-    }
-  }, [form.productType, bouquetCare, form.careProfileId])
 
   const load = async () => {
     setLoading(true)
@@ -97,7 +101,13 @@ export default function AdminPanel({ onBack }) {
   const openCreateProduct = () => {
     setError('')
     setEditingProduct(null)
-    setForm({ ...emptyProduct, careProfileId: bouquetCare ? String(bouquetCare.id) : '' })
+    const categoryId = defaultCategoryId
+    const category = categories.find(c => String(c.id) === categoryId)
+    setForm({
+      ...emptyProduct,
+      categoryId,
+      productType: defaultSubtypeFor(category?.slug || 'flowers'),
+    })
     setModal('product')
     setFabOpen(false)
   }
@@ -117,6 +127,20 @@ export default function AdminPanel({ onBack }) {
 
   const updateForm = (key) => (e) => setForm(f => ({ ...f, [key]: e.target.value }))
 
+  const updateCategory = (e) => {
+    const categoryId = e.target.value
+    const category = categories.find(c => String(c.id) === categoryId)
+    setForm(f => ({
+      ...f,
+      categoryId,
+      productType: defaultSubtypeFor(category?.slug || 'other'),
+      bouquetPrice: '',
+      stemPrice: '',
+      packQty: '',
+      packPrice: '',
+    }))
+  }
+
   const uploadFiles = async (files) => {
     if (!files?.length) return
     setSaving(true)
@@ -126,7 +150,7 @@ export default function AdminPanel({ onBack }) {
         const res = await api.uploadImage(file)
         uploaded.push(res.url)
       }
-      setForm(f => ({ ...f, images: [...f.images, ...uploaded] }))
+      setForm(f => ({ ...f, images: f.productType === 'info_card' ? uploaded.slice(0, 1) : [...f.images, ...uploaded] }))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -135,7 +159,8 @@ export default function AdminPanel({ onBack }) {
   }
 
   const variants = () => {
-    if (form.productType === 'bouquet') {
+    if (form.productType === 'info_card') return []
+    if (form.productType !== 'flower_stem') {
       const price = parseIntField(form.bouquetPrice)
       return price ? [{ qty: 1, price }] : []
     }
@@ -148,9 +173,12 @@ export default function AdminPanel({ onBack }) {
     return result
   }
 
+  const formTracksStock = () => tracksStock({ product_type: form.productType, category: categories.find(c => String(c.id) === form.categoryId) })
+
   const productPayload = (overrides = {}) => {
     const productVariants = variants()
     const stock = parseIntField(form.stock)
+    const usesStock = formTracksStock()
     return {
       name: form.name,
       description: form.description || null,
@@ -158,9 +186,9 @@ export default function AdminPanel({ onBack }) {
       variants: productVariants,
       images: form.images,
       category_id: form.categoryId ? Number(form.categoryId) : null,
-      care_profile_id: form.careProfileId && form.careProfileId !== 'other' ? Number(form.careProfileId) : null,
-      care_instructions: form.careProfileId === 'other' ? form.customCare : null,
-      stock: stock || 0,
+      care_profile_id: null,
+      care_instructions: null,
+      stock: usesStock ? stock || 0 : 0,
       is_hidden: editingProduct?.is_hidden || false,
       ...overrides,
     }
@@ -170,9 +198,13 @@ export default function AdminPanel({ onBack }) {
     setError('')
     const productVariants = variants()
     const stock = parseIntField(form.stock)
+    const infoCard = form.productType === 'info_card'
+    const usesStock = formTracksStock()
     if (!form.name.trim()) return setError('Введите название товара')
-    if (!productVariants.length) return setError('Укажите цену целым числом без копеек')
-    if (!stock) return setError('Укажите остаток на складе целым числом')
+    if (!form.categoryId) return setError('Выберите категорию товара')
+    if (!form.productType) return setError('Выберите подкатегорию товара')
+    if (!infoCard && !productVariants.length) return setError('Укажите цену целым числом без копеек')
+    if (usesStock && !stock) return setError('Укажите остаток на складе целым числом')
     setSaving(true)
     try {
       if (editingProduct) {
@@ -192,12 +224,12 @@ export default function AdminPanel({ onBack }) {
   const payloadFromProduct = (product, overrides = {}) => ({
     name: product.name,
     description: product.description || null,
-    care_instructions: product.care_instructions || null,
+    care_instructions: null,
     product_type: product.product_type || 'bouquet',
     variants: product.variants || [],
     images: product.images || [],
     category_id: product.category_id || null,
-    care_profile_id: product.care_profile_id || null,
+    care_profile_id: null,
     stock: product.stock || 0,
     is_new: product.is_new || false,
     is_promo: product.is_promo || false,
@@ -264,8 +296,22 @@ export default function AdminPanel({ onBack }) {
   const updateInfo = async (block) => {
     setSaving(true)
     try {
-      await api.admin.updateInfo(block.id, { title: block.title, content: block.content })
+      await api.admin.updateInfo(block.id, { title: block.title, content: block.content, image_url: block.image_url || null })
       await load()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const uploadInfoImage = async (block, files) => {
+    const file = files?.[0]
+    if (!file) return
+    setSaving(true)
+    try {
+      const res = await api.uploadImage(file)
+      setInfoBlocks(blocks => blocks.map(item => item.id === block.id ? { ...item, image_url: res.url } : item))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -280,9 +326,13 @@ export default function AdminPanel({ onBack }) {
     setModal(kind)
   }
 
-  const stockLabel = (product) => product.product_type === 'stem'
-    ? `Осталось ${product.stock} стеблей`
-    : `Букетов осталось ${product.stock}`
+  const stockLabel = (product) => {
+    if (!tracksStock(product)) return ''
+    const type = effectiveProductType(product)
+    if (type === 'flower_stem') return `Осталось ${product.stock} шт.`
+    if (type === 'flower_bouquet') return `Букетов осталось ${product.stock}`
+    return `В наличии ${product.stock}`
+  }
 
   return (
     <AdminShell title="Управление магазинов" onBack={onBack}>
@@ -290,9 +340,9 @@ export default function AdminPanel({ onBack }) {
 
       <Section title="Товары">
         {loading ? (
-          <p className="text-sm text-gray-400">Загрузка...</p>
+          <p className="text-sm app-faint">Загрузка...</p>
         ) : products.length === 0 ? (
-          <div className="text-center py-12 text-gray-400 text-sm">Каталог пока пуст</div>
+          <div className="text-center py-12 app-faint text-sm">Каталог пока пуст</div>
         ) : (
           <div className="space-y-1">
             {products.map(product => (
@@ -323,6 +373,7 @@ export default function AdminPanel({ onBack }) {
             submitProduct={submitProduct}
             saving={saving}
             editing={Boolean(editingProduct)}
+            updateCategory={updateCategory}
           />
         </BottomSheet>
       )}
@@ -352,6 +403,8 @@ export default function AdminPanel({ onBack }) {
                 block={block}
                 onChange={next => setInfoBlocks(blocks => blocks.map(b => b.id === next.id ? next : b))}
                 onSave={() => updateInfo(block)}
+                onUpload={files => uploadInfoImage(block, files)}
+                saving={saving}
               />
             ))}
           </div>
@@ -361,66 +414,80 @@ export default function AdminPanel({ onBack }) {
   )
 }
 
-function ProductForm({ form, setForm, updateForm, categories, careProfiles, uploadFiles, submitProduct, saving, editing }) {
+function ProductForm({ form, setForm, updateForm, categories, uploadFiles, submitProduct, saving, editing, updateCategory }) {
+  const selectedCategory = categories.find(c => String(c.id) === form.categoryId)
+  const subcategories = subcategoriesFor(selectedCategory?.slug || 'other')
+  const isStem = form.productType === 'flower_stem'
+  const infoCard = form.productType === 'info_card'
+  const noStock = infoCard || form.productType === 'service'
+
   return (
     <div className="space-y-3">
       <Field label="Название" value={form.name} onChange={updateForm('name')} placeholder="Пионовидные розы" />
       <TextArea label="Описание" value={form.description} onChange={updateForm('description')} placeholder="Короткое описание для карточки" />
 
-      <label className="text-xs font-bold text-gray-400 uppercase">Тип</label>
-      <div className="grid grid-cols-2 gap-2">
-        <Choice active={form.productType === 'bouquet'} onClick={() => setForm(f => ({ ...f, productType: 'bouquet' }))}>Букет</Choice>
-        <Choice active={form.productType === 'stem'} onClick={() => setForm(f => ({ ...f, productType: 'stem', careProfileId: '' }))}>Штучно</Choice>
-      </div>
-
-      {form.productType === 'bouquet' ? (
-        <Field label="Стоимость букета" type="number" value={form.bouquetPrice} onChange={updateForm('bouquetPrice')} placeholder="5900" />
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Цена за штуку" type="number" value={form.stemPrice} onChange={updateForm('stemPrice')} placeholder="250" />
-          <Field label="Цветов в пачке" type="number" value={form.packQty} onChange={updateForm('packQty')} placeholder="10" />
-          <div className="col-span-2">
-            <Field label="Цена за пачку" type="number" value={form.packPrice} onChange={updateForm('packPrice')} placeholder="2200" />
-          </div>
-        </div>
-      )}
-
-      <Select label="Уход" value={form.careProfileId} onChange={updateForm('careProfileId')}>
-        <option value="">Выберите цветы</option>
-        {careProfiles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        <option value="other">Прочие цветы</option>
-      </Select>
-      {form.careProfileId === 'other' && (
-        <TextArea label="Описание ухода" value={form.customCare} onChange={updateForm('customCare')} placeholder="Как ухаживать за этими цветами" />
-      )}
-
-      <Select label="Категория" value={form.categoryId} onChange={updateForm('categoryId')}>
-        <option value="">Без категории</option>
+      <Select label="Категория" value={form.categoryId} onChange={updateCategory} required>
+        <option value="">Выберите категорию</option>
         {categories.map(c => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
       </Select>
 
-      <Field
-        label={form.productType === 'stem' ? 'Остаток на складе, стеблей' : 'Остаток на складе, букетов'}
-        type="number"
-        value={form.stock}
-        onChange={updateForm('stock')}
-        placeholder="12"
-      />
+      <label className="text-xs font-bold app-faint uppercase">Подкатегория</label>
+      <div className="grid grid-cols-2 gap-2">
+        {subcategories.map(item => (
+          <Choice
+            key={item.id}
+            active={form.productType === item.id}
+            onClick={() => setForm(f => ({ ...f, productType: item.id, bouquetPrice: '', stemPrice: '', packQty: '', packPrice: '' }))}
+          >
+            {item.label}
+          </Choice>
+        ))}
+      </div>
+
+      {infoCard ? (
+        <div className="rounded-2xl border border-mint app-soft px-3 py-3 text-sm leading-relaxed app-muted">
+          Эта карточка показывается широкой плиткой, открывается по клику и не добавляется в корзину.
+        </div>
+      ) : (
+        <>
+          {!isStem ? (
+            <Field label="Цена" type="number" value={form.bouquetPrice} onChange={updateForm('bouquetPrice')} placeholder="5900" />
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Цена за штуку" type="number" value={form.stemPrice} onChange={updateForm('stemPrice')} placeholder="250" />
+              <Field label="Цветов в пачке" type="number" value={form.packQty} onChange={updateForm('packQty')} placeholder="10" />
+              <div className="col-span-2">
+                <Field label="Цена за пачку" type="number" value={form.packPrice} onChange={updateForm('packPrice')} placeholder="2200" />
+              </div>
+            </div>
+          )}
+
+          {!noStock && (
+            <Field
+              label={isStem ? 'Остаток на складе, штук' : 'Остаток на складе'}
+              type="number"
+              value={form.stock}
+              onChange={updateForm('stock')}
+              placeholder="12"
+            />
+          )}
+        </>
+      )}
 
       <div>
-        <p className="text-xs font-bold text-gray-400 uppercase mb-2">Фото</p>
+        <p className="text-xs font-bold app-faint uppercase mb-2">Фото</p>
         <div className="grid grid-cols-2 gap-2">
-          <FileButton label="Из галереи" onChange={uploadFiles} />
-          <FileButton label="Камера" capture onChange={uploadFiles} />
+          <FileButton label={infoCard ? 'Заменить фото' : 'Из галереи'} onChange={uploadFiles} />
+          {!infoCard && <FileButton label="Камера" capture onChange={uploadFiles} />}
         </div>
         {form.images.length > 0 && (
           <div className="flex gap-2 overflow-x-auto mt-3">
             {form.images.map((src, i) => (
               <div key={src + i} className="relative flex-shrink-0">
-                <img src={src} alt="" className="w-20 h-20 object-cover rounded-2xl border border-gray-100" />
+                <img src={src} alt="" className={`${infoCard ? 'w-36 h-24' : 'w-20 h-20'} object-cover rounded-2xl border app-border`} />
                 <button
                   onClick={() => setForm(f => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }))}
-                  className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-white shadow text-xs"
+                  className="absolute -top-1 -right-1 w-6 h-6 rounded-full app-surface shadow text-xs"
                 >
                   x
                 </button>
@@ -452,20 +519,20 @@ function CategoryEditor({ categoryForm, setCategoryForm, categories, emojiOpen, 
         <Field label="Название" value={categoryForm.name} onChange={e => setCategoryForm(f => ({ ...f, name: e.target.value }))} placeholder="Для мамы" />
         <button
           onClick={openEmojiInput}
-          className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200"
+          className="w-full flex items-center justify-between px-4 py-3 rounded-2xl app-input border"
         >
-          <span className="text-sm font-bold text-gray-700">Выбрать эмодзи</span>
+          <span className="text-sm font-bold app-text">Выбрать эмодзи</span>
           <span className="text-2xl">{categoryForm.emoji}</span>
         </button>
         {emojiOpen && (
-          <div className="rounded-2xl border border-gray-100 bg-gray-50 p-3">
+          <div className="rounded-2xl border app-border app-bg p-3">
             <input
               ref={emojiInputRef}
               autoFocus
               inputMode="text"
               value={categoryForm.emoji}
               onChange={e => setCategoryForm(f => ({ ...f, emoji: e.target.value.slice(0, 4) }))}
-              className="w-full px-3 py-3 rounded-xl border border-gray-200 bg-white text-2xl outline-none focus:border-accent"
+              className="w-full px-3 py-3 rounded-xl border app-input text-2xl outline-none focus:border-accent"
               placeholder="🌸"
             />
           </div>
@@ -476,7 +543,7 @@ function CategoryEditor({ categoryForm, setCategoryForm, categories, emojiOpen, 
       <Section title="Текущие категории">
         <div className="space-y-2">
           {categories.map(c => (
-            <div key={c.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
+            <div key={c.id} className="flex items-center gap-3 py-2 border-b app-border last:border-0">
               <span className="text-xl">{c.emoji}</span>
               <span className="flex-1 text-sm font-semibold">{c.name}</span>
               <button onClick={() => deleteCategory(c.id)} className="text-lg px-2 py-1">❌</button>
@@ -491,12 +558,14 @@ function CategoryEditor({ categoryForm, setCategoryForm, categories, emojiOpen, 
 function ProductRow({ product, stockLabel, onToggle, onEdit, onDelete }) {
   const visible = !product.is_hidden
   return (
-    <div className="flex items-center gap-3 py-3 border-b border-gray-100 last:border-0">
-      <img src={product.images?.[0] || ''} alt="" className="w-14 h-14 rounded-2xl bg-gray-100 object-cover flex-shrink-0" />
+    <div className="flex items-center gap-3 py-3 border-b app-border last:border-0">
+      <img src={product.images?.[0] || ''} alt="" className="w-14 h-14 rounded-2xl app-soft object-cover flex-shrink-0" />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-gray-900 truncate">{product.name}</p>
-        <p className="text-xs text-gray-400">{stockLabel}</p>
-        <p className={`text-[11px] mt-0.5 ${visible ? 'text-green-500' : 'text-gray-400'}`}>
+        <p className="text-sm font-bold app-text truncate">{product.name}</p>
+        <p className="text-xs app-faint">
+          {[typeLabel(effectiveProductType(product)), stockLabel].filter(Boolean).join(' · ')}
+        </p>
+        <p className={`text-[11px] mt-0.5 ${visible ? 'text-green-500' : 'app-faint'}`}>
           {visible ? 'В каталоге' : 'Скрыт'}
         </p>
       </div>
@@ -508,7 +577,7 @@ function ProductRow({ product, stockLabel, onToggle, onEdit, onDelete }) {
         >
           <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${visible ? 'translate-x-4' : 'translate-x-0'}`} />
         </button>
-        <button onClick={onEdit} className="w-9 h-9 rounded-xl bg-gray-50 border border-gray-100 text-lg">✏️</button>
+        <button onClick={onEdit} className="w-9 h-9 rounded-xl app-input border text-lg">✏️</button>
         <button onClick={onDelete} className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 text-lg">❌</button>
       </div>
     </div>
@@ -518,7 +587,6 @@ function ProductRow({ product, stockLabel, onToggle, onEdit, onDelete }) {
 function FanMenu({ open, onToggle, onAction }) {
   const actions = [
     { id: 'product', label: 'Товар', x: -104, y: -94 },
-    { id: 'category', label: 'Категория', x: 0, y: -152 },
     { id: 'info', label: 'Информация', x: 104, y: -94 },
   ]
   return (
@@ -529,7 +597,7 @@ function FanMenu({ open, onToggle, onAction }) {
             <button
               key={action.id}
               onClick={() => onAction(action.id)}
-              className="absolute left-1/2 top-1/2 w-[104px] rounded-2xl bg-white px-3 py-2.5 text-center text-[13px] font-bold text-gray-800 shadow-lg border border-gray-100 transition-all duration-300 ease-out"
+              className="absolute left-1/2 top-1/2 w-[104px] rounded-2xl app-surface px-3 py-2.5 text-center text-[13px] font-bold shadow-lg border transition-all duration-300 ease-out"
               style={{
                 transform: open
                   ? `translate(calc(-50% + ${action.x}px), calc(-50% + ${action.y}px)) scale(1)`
@@ -558,12 +626,12 @@ function FanMenu({ open, onToggle, onAction }) {
 function BottomSheet({ title, onClose, children }) {
   return (
     <div className="fixed inset-0 z-[60]">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="absolute left-0 right-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-[28px] bg-white px-4 pb-6 pt-3 shadow-2xl animate-sheet">
+      <div className="absolute inset-0 app-overlay" onClick={onClose} />
+      <div className="absolute left-0 right-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-[28px] app-surface px-4 pb-6 pt-3 shadow-2xl animate-sheet">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-200" />
-        <div className="sticky top-0 z-10 -mx-4 bg-white px-4 pb-3 flex items-center gap-3">
-          <h2 className="flex-1 text-lg font-bold text-gray-900">{title}</h2>
-          <button onClick={onClose} className="w-9 h-9 rounded-full bg-gray-100 text-gray-500 text-lg">x</button>
+        <div className="sticky top-0 z-10 -mx-4 app-surface px-4 pb-3 flex items-center gap-3">
+          <h2 className="flex-1 text-lg font-bold app-text">{title}</h2>
+          <button onClick={onClose} className="w-9 h-9 rounded-full app-soft app-muted text-lg">x</button>
         </div>
         {children}
       </div>
@@ -573,8 +641,8 @@ function BottomSheet({ title, onClose, children }) {
 
 function AdminShell({ title, onBack, children }) {
   return (
-    <div className="min-h-screen bg-gray-50 pb-32">
-      <div className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-100 px-4 py-4 flex items-center gap-3">
+    <div className="min-h-screen app-bg pb-32">
+      <div className="sticky top-0 z-40 app-header backdrop-blur border-b px-4 py-4 flex items-center gap-3">
         <button onClick={onBack} className="text-accent font-semibold text-sm">‹ Назад</button>
         <h1 className="font-bold text-lg flex-1">{title}</h1>
       </div>
@@ -585,8 +653,8 @@ function AdminShell({ title, onBack, children }) {
 
 function Section({ title, children }) {
   return (
-    <div className="bg-white rounded-2xl p-4 border border-gray-100 space-y-3">
-      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{title}</p>
+    <div className="app-surface rounded-2xl p-4 border space-y-3">
+      <p className="text-xs font-bold app-faint uppercase tracking-widest">{title}</p>
       {children}
     </div>
   )
@@ -595,8 +663,8 @@ function Section({ title, children }) {
 function Field({ label, ...props }) {
   return (
     <label className="block">
-      <span className="text-xs font-bold text-gray-400 uppercase">{label}</span>
-      <input {...props} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-accent" />
+      <span className="text-xs font-bold app-faint uppercase">{label}</span>
+      <input {...props} className="mt-1 w-full px-3 py-2.5 rounded-xl border app-input text-sm outline-none focus:border-accent" />
     </label>
   )
 }
@@ -604,8 +672,8 @@ function Field({ label, ...props }) {
 function TextArea({ label, ...props }) {
   return (
     <label className="block">
-      <span className="text-xs font-bold text-gray-400 uppercase">{label}</span>
-      <textarea {...props} rows={3} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-accent resize-none" />
+      <span className="text-xs font-bold app-faint uppercase">{label}</span>
+      <textarea {...props} rows={3} className="mt-1 w-full px-3 py-2.5 rounded-xl border app-input text-sm outline-none focus:border-accent resize-none" />
     </label>
   )
 }
@@ -613,8 +681,8 @@ function TextArea({ label, ...props }) {
 function Select({ label, children, ...props }) {
   return (
     <label className="block">
-      <span className="text-xs font-bold text-gray-400 uppercase">{label}</span>
-      <select {...props} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-accent">
+      <span className="text-xs font-bold app-faint uppercase">{label}</span>
+      <select {...props} className="mt-1 w-full px-3 py-2.5 rounded-xl border app-input text-sm outline-none focus:border-accent">
         {children}
       </select>
     </label>
@@ -622,12 +690,12 @@ function Select({ label, children, ...props }) {
 }
 
 function Choice({ active, children, onClick }) {
-  return <button onClick={onClick} className={`py-3 rounded-2xl text-sm font-bold border ${active ? 'bg-accent text-white border-accent' : 'bg-white text-gray-700 border-gray-200'}`}>{children}</button>
+  return <button onClick={onClick} className={`py-3 rounded-2xl text-sm font-bold border ${active ? 'bg-accent text-white border-accent' : 'app-surface app-text'}`}>{children}</button>
 }
 
 function FileButton({ label, capture, onChange }) {
   return (
-    <label className="block text-center py-3 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-bold text-gray-700">
+    <label className="block text-center py-3 rounded-2xl app-input border text-sm font-bold app-text">
       {label}
       <input
         className="hidden"
@@ -641,12 +709,172 @@ function FileButton({ label, capture, onChange }) {
   )
 }
 
-function InfoEditor({ block, onChange, onSave }) {
+function parseFaqContent(content) {
+  try {
+    const parsed = JSON.parse(content || '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.map(item => ({
+      question: String(item?.question || ''),
+      answer: String(item?.answer || ''),
+    }))
+  } catch {
+    return []
+  }
+}
+
+function stringifyFaqItems(items) {
+  return JSON.stringify(
+    items
+      .map(item => ({
+        question: item.question.trim(),
+        answer: item.answer.trim(),
+      }))
+      .filter(item => item.question || item.answer),
+    null,
+    2,
+  )
+}
+
+function FaqEditor({ block, onChange }) {
+  const items = parseFaqContent(block.content)
+  const safeItems = items.length ? items : [{ question: '', answer: '' }]
+
+  const updateItem = (index, key, value) => {
+    const next = safeItems.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, [key]: value } : item
+    ))
+    onChange({ ...block, content: stringifyFaqItems(next) })
+  }
+
+  const addItem = () => {
+    onChange({
+      ...block,
+      content: stringifyFaqItems([...safeItems, { question: '', answer: '' }]),
+    })
+  }
+
+  const removeItem = (index) => {
+    const next = safeItems.filter((_, itemIndex) => itemIndex !== index)
+    onChange({ ...block, content: stringifyFaqItems(next.length ? next : [{ question: '', answer: '' }]) })
+  }
+
+  return (
+    <div className="space-y-3">
+      {safeItems.map((item, index) => (
+        <div key={index} className="rounded-2xl border app-border app-bg p-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <p className="flex-1 text-xs font-bold app-faint uppercase">Вопрос {index + 1}</p>
+            <button
+              onClick={() => removeItem(index)}
+              className="w-8 h-8 rounded-xl bg-red-50 border border-red-100 text-sm"
+              aria-label="Удалить вопрос"
+            >
+              x
+            </button>
+          </div>
+          <input
+            value={item.question}
+            onChange={e => updateItem(index, 'question', e.target.value)}
+            placeholder="Вопрос"
+            className="w-full px-3 py-2.5 rounded-xl border app-input text-sm outline-none focus:border-accent"
+          />
+          <textarea
+            value={item.answer}
+            onChange={e => updateItem(index, 'answer', e.target.value)}
+            placeholder="Ответ"
+            rows={4}
+            className="w-full px-3 py-2.5 rounded-xl border app-input text-sm outline-none focus:border-accent resize-none"
+          />
+        </div>
+      ))}
+      <button
+        onClick={addItem}
+        className="w-full py-3 rounded-2xl app-input border text-sm font-bold app-text"
+      >
+        Добавить вопрос
+      </button>
+    </div>
+  )
+}
+
+function InfoEditor({ block, onChange, onSave, onUpload, saving }) {
+  const textRef = useRef(null)
+
+  const insertAroundSelection = (before, after = before) => {
+    const textarea = textRef.current
+    if (!textarea) return
+    const start = textarea.selectionStart ?? block.content.length
+    const end = textarea.selectionEnd ?? block.content.length
+    const selected = block.content.slice(start, end)
+    const nextContent = `${block.content.slice(0, start)}${before}${selected}${after}${block.content.slice(end)}`
+    onChange({ ...block, content: nextContent })
+    setTimeout(() => {
+      textarea.focus()
+      textarea.setSelectionRange(start + before.length, end + before.length)
+    }, 0)
+  }
+
+  const insertText = (value) => {
+    const textarea = textRef.current
+    if (!textarea) return
+    const start = textarea.selectionStart ?? block.content.length
+    const end = textarea.selectionEnd ?? block.content.length
+    const nextContent = `${block.content.slice(0, start)}${value}${block.content.slice(end)}`
+    onChange({ ...block, content: nextContent })
+    setTimeout(() => {
+      textarea.focus()
+      textarea.setSelectionRange(start + value.length, start + value.length)
+    }, 0)
+  }
+
   return (
     <Section title={block.key}>
       <Field label="Заголовок" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })} />
-      <TextArea label="Текст" value={block.content} onChange={e => onChange({ ...block, content: e.target.value })} />
-      <button onClick={onSave} className="w-full py-3 rounded-2xl bg-accent text-white font-bold">Сохранить</button>
+      {block.key === 'about' && (
+        <div>
+          <p className="text-xs font-bold app-faint uppercase mb-2">Фото 16:9</p>
+          {block.image_url ? (
+            <div className="relative">
+              <img src={block.image_url} alt="" className="w-full aspect-[16/9] object-cover rounded-2xl shadow-xl shadow-gray-900/15" />
+              <button
+                onClick={() => onChange({ ...block, image_url: null })}
+                className="absolute right-2 top-2 w-8 h-8 rounded-full app-surface shadow app-muted font-bold"
+                aria-label="Удалить фото"
+              >
+                x
+              </button>
+            </div>
+          ) : (
+            <FileButton label="Загрузить фото" onChange={onUpload} />
+          )}
+        </div>
+      )}
+      {block.key === 'faq' ? (
+        <FaqEditor block={block} onChange={onChange} />
+      ) : (
+        <div>
+          <span className="text-xs font-bold app-faint uppercase">Текст</span>
+          <div className="mt-1 mb-2 flex flex-wrap gap-2">
+            <button onClick={() => insertAroundSelection('**')} className="w-9 h-9 rounded-xl app-input border font-extrabold app-text" aria-label="Жирный">B</button>
+            <button onClick={() => insertAroundSelection('_')} className="w-9 h-9 rounded-xl app-input border italic font-semibold app-text" aria-label="Курсив">I</button>
+            {['🚀', '✨', '📈'].map(item => (
+              <button key={item} onClick={() => insertText(item)} className="w-9 h-9 rounded-xl app-input border text-lg" aria-label={`Добавить ${item}`}>
+                {item}
+              </button>
+            ))}
+          </div>
+          <textarea
+            ref={textRef}
+            value={block.content}
+            onChange={e => onChange({ ...block, content: e.target.value })}
+            rows={5}
+            className="w-full px-3 py-2.5 rounded-xl border app-input text-sm outline-none focus:border-accent resize-none"
+          />
+        </div>
+      )}
+      <button disabled={saving} onClick={onSave} className="w-full py-3 rounded-2xl bg-accent text-white font-bold disabled:opacity-50">
+        {saving ? 'Сохраняю...' : 'Сохранить'}
+      </button>
     </Section>
   )
 }

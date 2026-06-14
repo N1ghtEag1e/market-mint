@@ -3,9 +3,8 @@ from aiogram.filters import CommandStart
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    KeyboardButton,
     Message,
-    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
     WebAppInfo,
 )
 
@@ -21,7 +20,7 @@ router = Router()
 async def cmd_start(message: Message):
     buttons = [[
         InlineKeyboardButton(
-            text=f"🌷 Открыть {settings.shop_name}",
+            text=f"🍃 Открыть {settings.shop_name}",
             web_app=WebAppInfo(url=f"{settings.webapp_url}/index.html"),
         )
     ]]
@@ -32,18 +31,12 @@ async def cmd_start(message: Message):
         )])
     kb = InlineKeyboardMarkup(inline_keyboard=buttons)
     await message.answer(
-        f"Добро пожаловать в <b>{settings.shop_name}</b>! 🌷\n\n"
-        "Нажмите кнопку ниже, чтобы открыть магазин.",
-        reply_markup=kb,
-    )
-    contact_kb = ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="📱 Поделиться телефоном", request_contact=True)]],
-        resize_keyboard=True,
-        one_time_keyboard=True,
+        f"Добро пожаловать в <b>{settings.shop_name}</b>!",
+        reply_markup=ReplyKeyboardRemove(),
     )
     await message.answer(
-        "Чтобы ускорить оформление заказов, можно поделиться телефоном.",
-        reply_markup=contact_kb,
+        "Нажмите кнопку ниже, чтобы открыть магазин.",
+        reply_markup=kb,
     )
 
 
@@ -66,4 +59,4 @@ async def save_contact(message: Message):
         user.last_name = message.from_user.last_name
         user.phone = message.contact.phone_number
         await db.commit()
-    await message.answer("Телефон сохранён. Теперь оформление заказа будет быстрее.")
+    await message.answer("Телефон сохранён. Теперь оформление заказа будет быстрее.", reply_markup=ReplyKeyboardRemove())

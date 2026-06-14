@@ -3,17 +3,24 @@ import { useState, useCallback } from 'react'
 export function useCart() {
   const [cart, setCart] = useState({})
 
-  const addItem = useCallback((product, variant) => {
-    const key = `${product.id}_${variant.qty}`
+  const addItem = useCallback((product, variant, options = {}, itemQuantity = 1, unitQty = variant.qty || 1) => {
+    const optionKey = Object.entries(options)
+      .filter(([, value]) => value)
+      .map(([key, value]) => `${key}:${value}`)
+      .join('|')
+    const key = `${product.id}_${unitQty}_${optionKey || 'default'}`
     setCart(prev => ({
       ...prev,
       [key]: {
         id: product.id,
         name: product.name,
         image: product.images?.[0] || '',
-        qty: variant.qty,
+        qty: variant.qty || 1,
+        unitQty,
         price: variant.price,
-        quantity: (prev[key]?.quantity || 0) + 1,
+        options,
+        optionLabel: Object.values(options).filter(Boolean).join(' · '),
+        quantity: (prev[key]?.quantity || 0) + itemQuantity,
       },
     }))
   }, [])

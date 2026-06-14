@@ -11,5 +11,9 @@ router = APIRouter(prefix="/api/info", tags=["info"])
 
 @router.get("", response_model=list[InfoBlockOut])
 async def list_info_blocks(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(ShopInfoBlock).order_by(ShopInfoBlock.id))
+    result = await db.execute(
+        select(ShopInfoBlock)
+        .where(ShopInfoBlock.key != "delivery")
+        .order_by(ShopInfoBlock.id)
+    )
     return result.scalars().all()

@@ -1,29 +1,103 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import {
+  CLOTHING_SIZES,
+  LAPTOP_COLORS,
+  LAPTOP_RAM,
+  LAPTOP_STORAGE,
+  PHONE_COLORS,
+  PHONE_STORAGE,
+  adjustedVariantPrice,
+  effectiveProductType,
+  isInfoCard,
+  isStemFlower,
+  packVariant,
+  stockDetailLabel,
+  techPriceSteps,
+  tracksStock,
+  typeLabel,
+  unitVariant,
+} from '../productConfig'
 
 export default function ProductDetail({ product, cart, onBack }) {
   const [imgIdx, setImgIdx] = useState(0)
-  const [selectedVariant, setSelectedVariant] = useState(product.variants?.[0] ?? null)
+  const [stemCount, setStemCount] = useState(1)
+  const [options, setOptions] = useState(() => defaultOptions(product))
   const imgs = product.images?.length ? product.images : []
+  const type = effectiveProductType(product)
+  const infoCard = isInfoCard(product)
+  const baseVariant = unitVariant(product)
+  const pack = packVariant(product)
+  const isSoldOut = tracksStock(product) && product.stock <= 0
+  const stockText = stockDetailLabel(product)
+  const selectedPrice = isStemFlower(product)
+    ? (baseVariant?.price || 0) * stemCount
+    : adjustedVariantPrice(product, baseVariant?.price || 0, options)
+  const techSteps = techPriceSteps(product, options)
 
-  const inCart = cart.items.some(i => i.id === product.id && i.qty === selectedVariant?.qty)
-  const stockLabel = product.product_type === 'stem'
-    ? `Осталось ${product.stock} стеблей`
-    : `Букетов осталось ${product.stock}`
-  const careText = product.care_profile?.instructions || product.care_instructions
+  const itemKey = useMemo(() => {
+    const optionKey = Object.entries(options)
+      .filter(([, value]) => value)
+      .map(([key, value]) => `${key}:${value}`)
+      .join('|')
+    const unitQty = isStemFlower(product) ? stemCount : baseVariant?.qty || 1
+    return `${product.id}_${unitQty}_${optionKey || 'default'}`
+  }, [baseVariant?.qty, options, product, stemCount])
+
+  const inCart = cart.items.some(i => i.key === itemKey)
+
+  const setOption = (key, value) => setOptions(prev => ({ ...prev, [key]: value }))
 
   const handleAdd = () => {
-    if (!selectedVariant) return
+    if (!baseVariant || isSoldOut) return
     if (inCart) {
-      const key = `${product.id}_${selectedVariant.qty}`
-      cart.removeItem(key)
-    } else {
-      cart.addItem(product, selectedVariant)
+      cart.removeItem(itemKey)
+      return
     }
+
+    if (isStemFlower(product)) {
+      cart.addItem(
+        product,
+        { qty: 1, price: selectedPrice },
+        {},
+        1,
+        stemCount,
+      )
+      return
+    }
+
+    cart.addItem(product, { ...baseVariant, price: selectedPrice }, options)
+  }
+
+  if (infoCard) {
+    return (
+      <div className="min-h-screen app-surface slide-up">
+        <div className="relative bg-gray-100">
+          {imgs.length > 0 ? (
+            <img src={imgs[0]} alt={product.name} className="w-screen h-80 object-cover" />
+          ) : (
+            <div className="h-80 flex items-center justify-center text-6xl app-faint">✨</div>
+          )}
+          <button onClick={onBack}
+            className="absolute top-4 left-4 w-8 h-8 bg-black/40 backdrop-blur-sm
+              rounded-full flex items-center justify-center text-white text-sm">
+            ‹
+          </button>
+        </div>
+        <div className="px-4 pt-5 pb-10">
+          <span className="rounded-full bg-mint-soft px-2.5 py-1 text-[11px] font-bold text-accent">
+            Возможности
+          </span>
+          <h1 className="mt-3 text-2xl font-bold app-text">{product.name}</h1>
+          {product.description && (
+            <p className="mt-4 whitespace-pre-line text-[15px] leading-7 app-muted">{product.description}</p>
+          )}
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div className="min-h-screen bg-white slide-up">
-      {/* Gallery */}
+    <div className="min-h-screen app-surface slide-up">
       <div className="relative bg-gray-100">
         {imgs.length > 0 ? (
           <>
@@ -49,7 +123,7 @@ export default function ProductDetail({ product, cart, onBack }) {
             )}
           </>
         ) : (
-          <div className="h-72 flex items-center justify-center text-6xl text-gray-300">🌷</div>
+          <div className="h-72 flex items-center justify-center text-6xl app-faint">✨</div>
         )}
         <button onClick={onBack}
           className="absolute top-4 left-4 w-8 h-8 bg-black/40 backdrop-blur-sm
@@ -59,86 +133,135 @@ export default function ProductDetail({ product, cart, onBack }) {
       </div>
 
       <div className="px-4 pt-4 pb-32">
-        <h1 className="text-2xl font-bold text-gray-900">{product.name}</h1>
+        <div className="flex items-center gap-2 mb-2">
+          <span className="rounded-full app-soft px-2.5 py-1 text-[11px] font-bold app-muted">
+            {typeLabel(type)}
+          </span>
+        </div>
+        <h1 className="text-2xl font-bold app-text">{product.name}</h1>
 
-        {selectedVariant && (
-          <p className="text-xl font-bold text-accent mt-1">
-            {selectedVariant.price.toLocaleString('ru-RU')} ₽
-          </p>
+        {baseVariant && (
+          <>
+            <p className="text-xl font-bold text-accent mt-1">
+              {isStemFlower(product) ? 'от ' : ''}{selectedPrice.toLocaleString('ru-RU')} ₽
+            </p>
+            {techSteps > 0 && (
+              <p className="mt-1 text-xs app-faint">
+                Цена пересчитана за выбранную конфигурацию
+              </p>
+            )}
+          </>
         )}
 
         {product.description && (
-          <p className="mt-3 text-sm text-gray-500 leading-relaxed">{product.description}</p>
+          <p className="mt-3 text-sm app-muted leading-relaxed">{product.description}</p>
         )}
 
-        <p className="mt-2 text-xs text-gray-400">{stockLabel}</p>
+        {stockText && <p className="mt-2 text-xs app-faint">{stockText}</p>}
 
-        {/* Variants */}
-        {product.variants?.length > 1 && (
+        {type === 'flower_stem' && (
+          <div className="mt-5 space-y-3">
+            <QuantityStepper
+              value={stemCount}
+              max={product.stock}
+              onChange={setStemCount}
+            />
+            {pack && (
+              <p className="text-xs app-faint">
+                Пачка {pack.qty} шт. доступна как ориентир: {pack.price.toLocaleString('ru-RU')} ₽
+              </p>
+            )}
+          </div>
+        )}
+
+        {type === 'tech_phone' && (
+          <div className="mt-5 space-y-4">
+            <OptionGroup label="Цвет" value={options.color} values={PHONE_COLORS} onChange={value => setOption('color', value)} />
+            <OptionGroup label="Память" value={options.storage} values={PHONE_STORAGE} onChange={value => setOption('storage', value)} />
+          </div>
+        )}
+
+        {type === 'tech_laptop' && (
+          <div className="mt-5 space-y-4">
+            <OptionGroup label="Цвет" value={options.color} values={LAPTOP_COLORS} onChange={value => setOption('color', value)} />
+            <OptionGroup label="Память" value={options.storage} values={LAPTOP_STORAGE} onChange={value => setOption('storage', value)} />
+            <OptionGroup label="RAM" value={options.ram} values={LAPTOP_RAM} onChange={value => setOption('ram', value)} />
+          </div>
+        )}
+
+        {type === 'clothing_outerwear' && (
           <div className="mt-5">
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
-              Выберите вариант
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {product.variants.map(v => (
-                <button
-                  key={v.qty}
-                  onClick={() => setSelectedVariant(v)}
-                  className={`px-4 py-2.5 rounded-xl border text-sm font-semibold transition-all
-                    ${selectedVariant?.qty === v.qty
-                      ? 'bg-accent text-white border-accent'
-                      : 'bg-white text-gray-700 border-gray-200'}`}
-                >
-                  {v.qty} шт. — {v.price.toLocaleString('ru-RU')} ₽
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Care instructions */}
-        {product.care_profile?.is_bouquet && (
-          <div className="mt-5 bg-green-50 rounded-2xl p-4">
-            <p className="text-xs font-bold text-green-700 uppercase tracking-widest mb-3">🌿 Хранение букета</p>
-            <div className="grid gap-2">
-              <CareRow label="Тип среза" value={product.care_profile.cut_type} />
-              <CareRow label="Температура воды" value={product.care_profile.water_temperature} />
-              <CareRow label="Количество воды" value={product.care_profile.water_amount} />
-            </div>
-            <p className="text-sm text-green-800 leading-relaxed mt-3">{product.care_profile.instructions}</p>
-          </div>
-        )}
-
-        {!product.care_profile?.is_bouquet && careText && (
-          <div className="mt-5 bg-green-50 rounded-2xl p-4">
-            <p className="text-xs font-bold text-green-700 uppercase tracking-widest mb-2">🌿 Уход</p>
-            <p className="text-sm text-green-800 leading-relaxed">{careText}</p>
+            <OptionGroup label="Размер" value={options.size} values={CLOTHING_SIZES} onChange={value => setOption('size', value)} />
           </div>
         )}
       </div>
 
-      {/* Sticky add button */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-4 py-3
+      <div className="fixed bottom-0 left-0 right-0 app-header border-t px-4 py-3
         safe-area-inset-bottom">
         <button
           onClick={handleAdd}
-          disabled={!selectedVariant || product.stock === 0}
+          disabled={!baseVariant || isSoldOut}
           className={`w-full py-3.5 rounded-2xl font-bold text-white text-base transition-all
             disabled:opacity-40
             ${inCart ? 'bg-green-500' : 'bg-accent'}`}
         >
-          {product.stock === 0 ? 'Нет в наличии' : inCart ? '✓ В корзине — убрать' : 'Добавить в корзину'}
+          {isSoldOut
+            ? 'Нет в наличии'
+            : inCart
+              ? '✓ В корзине — убрать'
+              : `Добавить · ${selectedPrice.toLocaleString('ru-RU')} ₽`}
         </button>
       </div>
     </div>
   )
 }
 
-function CareRow({ label, value }) {
+function defaultOptions(product) {
+  const type = effectiveProductType(product)
+  if (type === 'tech_phone') return { color: PHONE_COLORS[0], storage: PHONE_STORAGE[0] }
+  if (type === 'tech_laptop') return { color: LAPTOP_COLORS[0], storage: LAPTOP_STORAGE[0], ram: LAPTOP_RAM[0] }
+  if (type === 'clothing_outerwear') return { size: CLOTHING_SIZES[1] }
+  return {}
+}
+
+function OptionGroup({ label, value, values, onChange }) {
   return (
-    <div className="flex justify-between gap-3 text-sm">
-      <span className="text-green-700/70">{label}</span>
-      <span className="font-semibold text-green-900 text-right">{value}</span>
+    <div>
+      <p className="text-xs font-bold app-faint uppercase tracking-widest mb-2">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {values.map(item => (
+          <button
+            key={item}
+            onClick={() => onChange(item)}
+            className={`px-4 py-2.5 rounded-xl border text-sm font-semibold transition-all
+              ${value === item
+                ? 'bg-accent text-white border-accent'
+                : 'app-surface app-text border'}`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function QuantityStepper({ value, max, onChange }) {
+  const set = (next) => onChange(Math.max(1, Math.min(max || 1, next)))
+
+  return (
+    <div>
+      <p className="text-xs font-bold app-faint uppercase tracking-widest mb-2">Количество</p>
+      <div className="inline-flex items-center rounded-2xl border app-input p-1">
+        <button onClick={() => set(value - 1)} className="w-10 h-10 rounded-xl app-surface text-xl font-bold app-text shadow-sm">-</button>
+        <input
+          value={value}
+          onChange={e => set(Number(e.target.value) || 1)}
+          inputMode="numeric"
+          className="w-16 bg-transparent text-center text-sm font-bold outline-none"
+        />
+        <button onClick={() => set(value + 1)} className="w-10 h-10 rounded-xl app-surface text-xl font-bold app-text shadow-sm">+</button>
+      </div>
     </div>
   )
 }

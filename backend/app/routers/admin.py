@@ -103,7 +103,11 @@ async def care_profiles(db: AsyncSession = Depends(get_db)):
 
 @router.get("/info", response_model=list[InfoBlockOut])
 async def info_blocks(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(ShopInfoBlock).order_by(ShopInfoBlock.id))
+    result = await db.execute(
+        select(ShopInfoBlock)
+        .where(ShopInfoBlock.key != "delivery")
+        .order_by(ShopInfoBlock.id)
+    )
     return result.scalars().all()
 
 
@@ -115,6 +119,7 @@ async def update_info_block(block_id: int, data: InfoBlockUpdate, db: AsyncSessi
         raise HTTPException(404, "Info block not found")
     block.title = data.title
     block.content = data.content
+    block.image_url = data.image_url
     await db.commit()
     await db.refresh(block)
     return block
